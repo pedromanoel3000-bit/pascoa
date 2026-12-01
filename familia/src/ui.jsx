@@ -117,9 +117,9 @@ export function PageHeader({ title, children }) {
   )
 }
 
-export function Fab({ onClick, label = 'Adicionar' }) {
+export function Fab({ onClick, label = 'Adicionar', aberto }) {
   return (
-    <button className="fab" onClick={onClick} aria-label={label}>
+    <button className={'fab' + (aberto ? ' aberto' : '')} onClick={onClick} aria-label={label} aria-expanded={aberto === undefined ? undefined : aberto}>
       <Icon name="plus" size={28} stroke={2.5} />
     </button>
   )

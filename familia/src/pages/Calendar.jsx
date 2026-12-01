@@ -53,7 +53,8 @@ export default function Calendar() {
   const [month, setMonth] = useState(() => today().slice(0, 7))
   const [editing, setEditing] = useState(null)
   const [diaAberto, setDiaAberto] = useState(null) // em qual dia da repetição o evento foi aberto
-  const [tarefa, setTarefa] = useState(null) // tarefa aberta aqui mesmo na agenda
+  const [tarefa, setTarefa] = useState(null) // tarefa aberta (ou nova) aqui mesmo na agenda
+  const [criando, setCriando] = useState(false) // menu do + aberto: evento ou tarefa
   const abrir = (item, dia) => {
     setDiaAberto(dia || null)
     setEditing(item)
@@ -151,7 +152,40 @@ export default function Calendar() {
         <Upcoming dia={dia} onOpen={abrir} onOpenTarefa={setTarefa} />
       )}
 
-      <Fab onClick={() => abrir({ date: sel })} label="Novo evento" />
+      {criando && (
+        <>
+          <div className="fab-fundo" onClick={() => setCriando(false)} />
+          <div className="fab-menu" role="menu">
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setCriando(false)
+                abrir({ date: sel })
+              }}
+            >
+              <span className="fab-menu-ic">
+                <Icon name="calendar" size={20} />
+              </span>
+              Evento
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setCriando(false)
+                setTarefa({ due: sel })
+              }}
+            >
+              <span className="fab-menu-ic tarefa">
+                <Icon name="tasks" size={20} />
+              </span>
+              Tarefa
+            </button>
+          </div>
+        </>
+      )}
+      <Fab onClick={() => setCriando((c) => !c)} label={criando ? 'Fechar' : 'Criar evento ou tarefa'} aberto={criando} />
       {editing && <EventForm initial={editing} dia={diaAberto} onClose={() => setEditing(null)} />}
       {tarefa && <TaskForm initial={st.items[tarefa.id] || tarefa} onClose={() => setTarefa(null)} />}
     </div>
