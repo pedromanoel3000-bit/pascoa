@@ -276,7 +276,7 @@ export function buscar(st, consulta, paginas = {}) {
         if (contem(i.title, q) || contem(i.place, q)) out.push({ icone: '📅', titulo: i.title, sub: `Agenda · ${br(i.date)}${i.allDay || !i.start ? '' : ' às ' + i.start}`, ir: 'calendar', quando: i.updatedAt })
         break
       case 'task':
-        if (contem(i.title, q)) out.push({ icone: i.done ? '✅' : '⬜', titulo: i.title, sub: `Tarefa${i.due ? ' · ' + br(i.due) : ''}${responsaveis(i).length ? ' · ' + responsaveis(i).map((id) => nomes[id] || '').filter(Boolean).join(', ') : ''}`, ir: 'tasks', quando: i.updatedAt })
+        if (contem(i.title, q)) out.push({ icone: i.done ? '✅' : '⬜', titulo: i.title, sub: `Tarefa${i.due ? ' · ' + br(i.due) : ''}${responsaveis(i).length ? ' · ' + responsaveis(i).map((id) => nomes[id] || '').filter(Boolean).join(', ') : ''}`, ir: `tasks/${i.id}`, quando: i.updatedAt })
         break
       case 'listItem':
         if (!i.archived && contem(i.title, q)) out.push({ icone: '🛒', titulo: i.title, sub: `Lista ${listas[i.listId] || ''}${i.done ? ' · já pego' : ''}`, ir: 'lists', quando: i.updatedAt })

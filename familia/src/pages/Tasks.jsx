@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { byId, list, remove, save, update, useStore } from '../store.js'
+import { useEffect, useState } from 'react'
+import { byId, getState, list, remove, save, update, useStore } from '../store.js'
 import { comResponsaveis, describeRepeat, finalizeRepeat, fmtDate, joinPt, nextTaskDue, quemGanhaPontos, responsaveis, today } from '../utils.js'
 import { Avatar, Empty, Fab, Field, MemberPicker, Modal, PageHeader, PerguntaApagar, Segmented, useMembers, useNewIntent } from '../ui.jsx'
 import { Swipe, toast, vibrate } from '../toast.jsx'
@@ -85,6 +85,20 @@ export default function Tasks() {
   const [filter, setFilter] = useState('all')
   const [editing, setEditing] = useState(null)
   useNewIntent(() => setEditing({}))
+  // #tasks/<id>: abre aquela tarefa (vindo da busca, do Radar ou de um link).
+  useEffect(() => {
+    const abrirDoEndereco = () => {
+      const id = /^#tasks\/([\w-]+)$/.exec(location.hash)?.[1]
+      if (!id) return
+      const t = getState().items[id]
+      history.replaceState(null, '', '#tasks')
+      if (t && !t.deleted) setEditing(t)
+      else toast('Essa tarefa não existe mais')
+    }
+    abrirDoEndereco()
+    window.addEventListener('hashchange', abrirDoEndereco)
+    return () => window.removeEventListener('hashchange', abrirDoEndereco)
+  }, [])
   let tasks = list(st, 'task')
   if (filter === 'mine') tasks = tasks.filter((t) => responsaveis(t).includes(st.me))
   const open = tasks.filter((t) => !t.done).sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'))
@@ -194,7 +208,7 @@ export function Responsaveis({ ids, size = 24 }) {
   )
 }
 
-function TaskForm({ initial, onClose }) {
+export function TaskForm({ initial, onClose }) {
   const st = useStore()
   const [perguntando, setPerguntando] = useState(false)
   const salvo = (t) => st.items[t.id] || t

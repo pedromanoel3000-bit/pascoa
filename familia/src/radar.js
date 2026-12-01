@@ -155,7 +155,7 @@ export function radar({ itens = [], eu, hoje, agoraMin = 0, previsao = null, vis
         acoes: [
           { tipo: 'reagendar', rotulo: 'Fica para hoje', id: t.id, due: hoje },
           { tipo: 'reagendar', rotulo: 'Fica para sábado', id: t.id, due: sabado },
-          { tipo: 'ir', rotulo: 'Abrir', ir: '#tasks' },
+          { tipo: 'ir', rotulo: 'Abrir', ir: `#tasks/${t.id}` },
         ],
       })
     })
@@ -234,7 +234,7 @@ export function radar({ itens = [], eu, hoje, agoraMin = 0, previsao = null, vis
   // 11. Conta com vencimento hoje ou amanhã.
   for (const t of abertas.filter((t) => (t.due === hoje || t.due === amanha) && CONTA.test(fold(t.title)) && (!responsaveis(t).length || responsaveis(t).includes(eu)))) {
     const eHoje = t.due === hoje
-    add({ id: `conta:${t.id}:${t.due}`, icone: '🧾', peso: eHoje ? 98 : 80, para: responsaveis(t).length ? responsaveis(t) : null, titulo: eHoje ? 'Vence hoje' : 'Vence amanhã', texto: `“${t.title}” está marcada para ${eHoje ? 'hoje' : 'amanhã'}.`, acoes: [{ tipo: 'concluir', rotulo: 'Já paguei', id: t.id }, { tipo: 'ir', rotulo: 'Abrir', ir: '#tasks' }] })
+    add({ id: `conta:${t.id}:${t.due}`, icone: '🧾', peso: eHoje ? 98 : 80, para: responsaveis(t).length ? responsaveis(t) : null, titulo: eHoje ? 'Vence hoje' : 'Vence amanhã', texto: `“${t.title}” está marcada para ${eHoje ? 'hoje' : 'amanhã'}.`, acoes: [{ tipo: 'concluir', rotulo: 'Já paguei', id: t.id }, { tipo: 'ir', rotulo: 'Abrir', ir: `#tasks/${t.id}` }] })
   }
 
   // 12. Presente que quem está lendo reservou e o aniversário está chegando.

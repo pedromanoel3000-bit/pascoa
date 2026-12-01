@@ -3,7 +3,7 @@ import { byId, list, remove, save, update, useStore } from '../store.js'
 import { addDays, describeRepeat, encerrarAntes, eventsOn, finalizeRepeat, fmtDate, MONTHS, nextOccurrence, occursOn, pad, pularDia, responsaveis, today, WEEKDAYS, ymd } from '../utils.js'
 import { Icon } from '../icons.jsx'
 import { toast, vibrate } from '../toast.jsx'
-import { Responsaveis, toggleTask } from './Tasks.jsx'
+import { Responsaveis, TaskForm, toggleTask } from './Tasks.jsx'
 import RepeatField from './Repeat.jsx'
 import { Avatar, Fab, Field, MemberPicker, Modal, PageHeader, PerguntaApagar, Segmented, useNewIntent } from '../ui.jsx'
 
@@ -53,6 +53,7 @@ export default function Calendar() {
   const [month, setMonth] = useState(() => today().slice(0, 7))
   const [editing, setEditing] = useState(null)
   const [diaAberto, setDiaAberto] = useState(null) // em qual dia da repetição o evento foi aberto
+  const [tarefa, setTarefa] = useState(null) // tarefa aberta aqui mesmo na agenda
   const abrir = (item, dia) => {
     setDiaAberto(dia || null)
     setEditing(item)
@@ -144,14 +145,15 @@ export default function Calendar() {
             })}
           </div>
           <h3 className="section-title">{fmtDate(sel, { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
-          <DayList {...dia(sel)} onOpen={abrir} />
+          <DayList {...dia(sel)} onOpen={abrir} onOpenTarefa={setTarefa} />
         </>
       ) : (
-        <Upcoming dia={dia} onOpen={abrir} />
+        <Upcoming dia={dia} onOpen={abrir} onOpenTarefa={setTarefa} />
       )}
 
       <Fab onClick={() => abrir({ date: sel })} label="Novo evento" />
       {editing && <EventForm initial={editing} dia={diaAberto} onClose={() => setEditing(null)} />}
+      {tarefa && <TaskForm initial={st.items[tarefa.id] || tarefa} onClose={() => setTarefa(null)} />}
     </div>
   )
 }
@@ -161,7 +163,7 @@ function colorOf(st, e) {
   return byId(st, e.members?.[0])?.color || '#8b8d98'
 }
 
-function DayList({ day, events, tasks = [], atrasos = [], onOpen }) {
+function DayList({ day, events, tasks = [], atrasos = [], onOpen, onOpenTarefa }) {
   const st = useStore()
   const vazio = !events.length && !tasks.length && !atrasos.length
   return (
@@ -187,7 +189,7 @@ function DayList({ day, events, tasks = [], atrasos = [], onOpen }) {
             a.tipo === 'evento' ? (
               <EventoLinha key={'e' + a.e.id} e={a.e} day={a.dias[a.dias.length - 1]} atraso={a.dias} onOpen={onOpen} />
             ) : (
-              <TarefaLinha key={'t' + a.t.id} t={a.t} atrasada />
+              <TarefaLinha key={'t' + a.t.id} t={a.t} atrasada onOpen={onOpenTarefa} />
             )
           )}
         </section>
@@ -197,7 +199,7 @@ function DayList({ day, events, tasks = [], atrasos = [], onOpen }) {
         <EventoLinha key={e.id} e={e} day={day} onOpen={onOpen} />
       ))}
       {tasks.map((t) => (
-        <TarefaLinha key={t.id} t={t} />
+        <TarefaLinha key={t.id} t={t} onOpen={onOpenTarefa} />
       ))}
     </>
   )
@@ -242,7 +244,7 @@ function EventoLinha({ e, day, atraso, onOpen }) {
   )
 }
 
-function TarefaLinha({ t, atrasada }) {
+function TarefaLinha({ t, atrasada, onOpen }) {
   const st = useStore()
   return (
     <div className={'card event-row tarefa' + (t.done ? ' feito' : '') + (atrasada ? ' atrasado' : '')}>
@@ -260,19 +262,19 @@ function TarefaLinha({ t, atrasada }) {
       >
         <Icon name="check" size={18} />
       </button>
-      <a href="#tasks" className="grow ev-main">
+      <button type="button" className="grow ev-main" onClick={() => onOpen(t)} aria-label={`Abrir a tarefa “${t.title}”`}>
         <span className="event-time">Tarefa</span>
         <span className="grow ev-text">
           <b>{t.title}</b>
           {atrasada && <span className="late small">venceu em {curta(t.due)}</span>}
         </span>
-      </a>
+      </button>
       <Responsaveis ids={responsaveis(t)} size={24} />
     </div>
   )
 }
 
-function Upcoming({ dia, onOpen }) {
+function Upcoming({ dia, onOpen, onOpenTarefa }) {
   const days = Array.from({ length: 60 }, (_, i) => addDays(today(), i))
     .map((d) => dia(d))
     .filter((x) => x.events.length || x.tasks.length || x.atrasos.length)
@@ -280,7 +282,7 @@ function Upcoming({ dia, onOpen }) {
   return days.map((x) => (
     <div key={x.day}>
       <h3 className="section-title">{x.day === today() ? 'Hoje' : fmtDate(x.day, { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
-      <DayList {...x} onOpen={onOpen} />
+      <DayList {...x} onOpen={onOpen} onOpenTarefa={onOpenTarefa} />
     </div>
   ))
 }
