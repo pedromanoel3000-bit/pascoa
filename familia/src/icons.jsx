@@ -7,6 +7,13 @@ const P = {
       <path d="M16 3v4M8 3v4M3 10h18" />
     </>
   ),
+  projetos: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="5" />
+      <circle cx="12" cy="12" r="1.2" />
+    </>
+  ),
   list: <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />,
   tasks: (
     <>

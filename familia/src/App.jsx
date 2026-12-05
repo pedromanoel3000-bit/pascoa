@@ -27,6 +27,7 @@ import { migrar } from './fotos.jsx'
 import Mural from './pages/Mural.jsx'
 import Notifications, { NotifBell, unreadNotifs, usePendingReads } from './pages/Notifications.jsx'
 import Settings from './pages/Settings.jsx'
+import Projetos from './pages/Projetos.jsx'
 import { unreadCount } from './pages/Chat.jsx'
 
 export const PAGES = {
@@ -46,6 +47,7 @@ export const PAGES = {
   budget: { label: 'Orçamento', ic: 'budget', tint: '#18794e', C: Budget },
   locator: { label: 'Localização', ic: 'locator', tint: '#e5484d', C: Locator, dentro: 'settings' },
   notes: { label: 'Notas', ic: 'notes', tint: '#ad7f00', C: Notes },
+  projetos: { label: 'Projetos', ic: 'projetos', tint: '#5b4bdb', C: Projetos },
   settings: { label: 'Configurações', ic: 'settings', tint: '#6e6c80', C: Settings },
 }
 const BOTTOM = ['home', 'calendar', 'lists', 'chat']

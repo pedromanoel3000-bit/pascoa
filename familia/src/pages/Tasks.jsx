@@ -4,6 +4,7 @@ import { comResponsaveis, describeRepeat, finalizeRepeat, fmtDate, joinPt, nextT
 import { Avatar, Empty, Fab, Field, MemberPicker, Modal, PageHeader, PerguntaApagar, Segmented, useMembers, useNewIntent } from '../ui.jsx'
 import { Swipe, toast, vibrate } from '../toast.jsx'
 import RepeatField from './Repeat.jsx'
+import { CampoProjeto } from './Projetos.jsx'
 
 // Na escala, a próxima vez vai para a pessoa seguinte da lista.
 export function nextAssignee(task) {
@@ -151,6 +152,7 @@ function TaskRow({ task, onOpen }) {
   const st = useStore()
   const late = !task.done && task.due && task.due < today()
   const next = !task.done && task.rotation?.length > 1 ? byId(st, nextAssignee(task)) : null
+  const projeto = task.projetoId ? byId(st, task.projetoId) : null
   const toggle = () => {
     const nextDue = toggleTask(task, st.me)
     if (!task.done) {
@@ -176,7 +178,18 @@ function TaskRow({ task, onOpen }) {
           <button className="grow task-main" onClick={onOpen}>
             <b>{task.title}</b>
             <span className={'small ' + (late ? 'late' : 'muted')}>
-              {task.due && `📅 ${fmtDate(task.due)}`} {task.repeat && task.repeat !== 'none' && `🔁 ${describeRepeat(task)}`} {task.points > 1 && `⭐ ${task.points}`} {next && `🔄 depois: ${next.name}`}
+              {projeto && (
+              <span
+                className="tag-projeto"
+                role="link"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  location.hash = '#projetos/' + projeto.id
+                }}
+              >
+                {projeto.emoji || '🎯'} {projeto.title}
+              </span>
+            )} {task.due && `📅 ${fmtDate(task.due)}`} {task.repeat && task.repeat !== 'none' && `🔁 ${describeRepeat(task)}`} {task.points > 1 && `⭐ ${task.points}`} {next && `🔄 depois: ${next.name}`}
             </span>
           </button>
           <Responsaveis ids={responsaveis(task)} size={30} />
@@ -248,6 +261,7 @@ export function TaskForm({ initial, onClose }) {
             </Field>
           </div>
           <RepeatField repeat={t.repeat} rule={t.rule} anchor={t.due || today()} onChange={(repeat, rule) => setT({ ...t, repeat, rule })} />
+          <CampoProjeto value={t.projetoId} onChange={(projetoId) => setT({ ...t, projetoId })} />
           {rotating && (
             <Field label="Escala: revezar entre (toque na ordem do revezamento)">
               <MemberPicker

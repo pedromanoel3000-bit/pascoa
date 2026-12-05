@@ -299,6 +299,9 @@ export function buscar(st, consulta, paginas = {}) {
       case 'message':
         if ((i.conv === 'family' || String(i.conv).split('|').includes(st.me)) && contem(i.text, q)) out.push({ icone: '💬', titulo: i.text, sub: `Mensagem de ${nomes[i.createdBy] || ''}`, ir: 'chat', quando: i.createdAt })
         break
+      case 'project':
+        if (contem(i.title, q) || contem(i.descricao || '', q)) out.push({ icone: i.emoji || '🎯', titulo: i.title, sub: 'Projeto', ir: `projetos/${i.id}`, peso: 2, quando: i.updatedAt })
+        break
       case 'post':
         if (contem(i.text, q)) out.push({ icone: '📌', titulo: i.text, sub: `Mural · ${nomes[i.createdBy] || ''}`, ir: 'mural', quando: i.createdAt })
         break

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { byId, list, remove, save, useStore } from '../store.js'
 import { fmtDate, money, MONTHS, pad, today } from '../utils.js'
 import { Avatar, Empty, Fab, Field, MemberPicker, Modal, PageHeader, Segmented, useNewIntent } from '../ui.jsx'
+import { CampoProjeto } from './Projetos.jsx'
 
 const CATS = ['Mercado', 'Casa', 'Contas', 'Transporte', 'Saúde', 'Escola', 'Lazer', 'Roupas', 'Salário', 'Outros']
 
@@ -90,7 +91,7 @@ export default function Budget() {
   )
 }
 
-function EntryForm({ initial, onClose }) {
+export function EntryForm({ initial, onClose }) {
   const st = useStore()
   const [e, setE] = useState({ kind: 'out', title: '', amount: '', date: today(), category: 'Mercado', member: st.me, ...initial })
   const set = (k) => (ev) => setE({ ...e, [k]: ev.target.value })
@@ -126,6 +127,7 @@ function EntryForm({ initial, onClose }) {
         <Field label="Quem">
           <MemberPicker single value={e.member ? [e.member] : []} onChange={(v) => setE({ ...e, member: v[0] || null })} />
         </Field>
+        <CampoProjeto value={e.projetoId} onChange={(projetoId) => setE({ ...e, projetoId })} />
         <div className="row">
           {e.id && (
             <button
