@@ -1,0 +1,69 @@
+/* Visual "Casa" (o padrão): verde-oliva, creme e terracota, com Inter e destaques em itálico serifado.
+   Vale só quando nenhum outro visual foi escolhido (Configurações → Aparência). */
+html:not([data-tema]) {
+  --bg: #f6f2ea; --card: #fffdf8; --text: #22221c; --muted: #6a6558; --line: #e2dbcb;
+  --primary: var(--brand-familia, #5e6b3a); --brand: var(--brand-familia, #5e6b3a);
+  --primary-soft: color-mix(in srgb, var(--primary) 13%, var(--card));
+  --terra: #a84a26; --terra-soft: #f6e3d8; --areia: #ebe5d7;
+  --danger: #b3261e; --pos: #3f6b2a; --neg: #a84a26;
+  --radius: 20px; --shadow: none; color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-tema]) {
+    --bg: #161510; --card: #211f19; --text: #f1ede3; --muted: #aaa493; --line: #36332a;
+    --primary: color-mix(in srgb, var(--brand-familia, #5e6b3a) 60%, #e6edd0); --brand: var(--primary);
+    --primary-soft: color-mix(in srgb, var(--primary) 18%, var(--card));
+    --terra: #d9774f; --terra-soft: #3a261d; --areia: #2c2a22;
+    --danger: #ff7b6e; --pos: #9fca7f; --neg: #e99168; --on-primary: #1b1d12; color-scheme: dark;
+  }
+}
+html:not([data-tema]) body { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+html:not([data-tema]) h1 { font-size: 1.85rem; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; }
+html:not([data-tema]) h2 { letter-spacing: -.02em; }
+html:not([data-tema]) .destaque { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 1.1em; letter-spacing: 0; }
+html:not([data-tema]) .section-title { color: var(--text); font-size: 1.05rem; font-weight: 700; }
+
+/* cartões, botões e campos */
+html:not([data-tema]) .card { border-radius: var(--radius); box-shadow: none; border-color: var(--line); }
+html:not([data-tema]) .btn { border-radius: 14px; padding: 10px 16px; }
+html:not([data-tema]) .btn.small { padding: 6px 12px; border-radius: 12px; }
+html:not([data-tema]) .btn.ghost { background: var(--card); border-color: var(--line); }
+html:not([data-tema]) input, html:not([data-tema]) select, html:not([data-tema]) textarea { background: var(--card); border-radius: 14px; padding: 11px 13px; }
+html:not([data-tema]) .segmented { background: var(--areia); border-radius: 14px; }
+html:not([data-tema]) .segmented button { border-radius: 11px; padding: 7px 14px; }
+html:not([data-tema]) .segmented button.on { box-shadow: none; }
+html:not([data-tema]) .chip { background: var(--card); }
+html:not([data-tema]) .modal { border-radius: 26px 26px 0 0; background: var(--card); }
+@media (min-width: 600px) { html:not([data-tema]) .modal { border-radius: 26px; } }
+html:not([data-tema]) .fab { background: var(--primary); box-shadow: 0 10px 24px -8px color-mix(in srgb, var(--primary) 70%, transparent); }
+html:not([data-tema]) .toast { background: #22221c; border-radius: 16px; }
+html:not([data-tema]) .tile-ic { border-radius: 13px; }
+html:not([data-tema]) .more-tile { border-radius: 20px; }
+
+/* topo e menu de baixo flutuante */
+html:not([data-tema]) .topbar { background: var(--bg); }
+html:not([data-tema]) .bottom-nav {
+  left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); height: 66px; padding: 0 6px; border-radius: 26px;
+  border: 1px solid var(--line); box-shadow: 0 12px 30px -14px rgb(34 34 28 / 35%); justify-content: space-around;
+}
+html:not([data-tema]) .bottom-nav a { flex: 1; padding: 6px 0; font-weight: 600; }
+html:not([data-tema]) .nav-ic { width: 48px; height: 30px; border-radius: 15px; }
+html:not([data-tema]) .bottom-nav a.on { color: var(--text); }
+html:not([data-tema]) .bottom-nav a.on .nav-ic { background: var(--primary-soft); color: var(--primary); }
+html:not([data-tema]) .nav-criar { background: var(--terra); color: #fff; margin-top: -30px; box-shadow: 0 10px 22px -6px color-mix(in srgb, var(--terra) 70%, transparent); }
+html:not([data-tema]) .content { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
+html:not([data-tema]) .fab { bottom: calc(96px + env(safe-area-inset-bottom)); }
+html:not([data-tema]) .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
+html:not([data-tema]) .fab-menu { bottom: calc(96px + 58px + 14px + env(safe-area-inset-bottom)); }
+
+/* início */
+html:not([data-tema]) .hero { background: var(--primary); box-shadow: none; border-radius: 26px; }
+html:not([data-tema]) .week-day.on { background: var(--terra); color: #fff; }
+html:not([data-tema]) .magia-barra { border-radius: 18px; box-shadow: none; }
+html:not([data-tema]) .pers-botao { border-color: color-mix(in srgb, var(--muted) 40%, var(--line)); }
+
+/* tarefas, projetos e listas */
+html:not([data-tema]) .pj-resumo { background: var(--primary); box-shadow: none; border-radius: 26px; }
+html:not([data-tema]) .pj-heroi { border-radius: 26px; }
+html:not([data-tema]) .checklist, html:not([data-tema]) .pj-etapas-lista { border-radius: var(--radius); }
+html:not([data-tema]) .fab-menu-ic.tarefa { background: var(--primary-soft); color: var(--primary); }
