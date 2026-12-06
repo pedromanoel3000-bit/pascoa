@@ -108,10 +108,22 @@ export function Empty({ icon, text, children }) {
   )
 }
 
-export function PageHeader({ title, children }) {
+/** Título com destaque: "Como a gente *divide*" deixa "divide" em itálico. */
+export function Titulo({ texto }) {
+  if (typeof texto !== 'string' || !texto.includes('*')) return texto
+  return texto.split(/\*([^*]+)\*/).map((parte, i) => (i % 2 ? <em key={i} className="destaque">{parte}</em> : parte))
+}
+
+/** Cabeçalho da página. `kicker`: linha pequena acima do título. */
+export function PageHeader({ title, kicker, children }) {
   return (
     <div className="page-header">
-      <h1>{title}</h1>
+      <div className="grow page-titulo">
+        {kicker && <small className="page-kicker">{kicker}</small>}
+        <h1>
+          <Titulo texto={title} />
+        </h1>
+      </div>
       <div className="page-actions">{children}</div>
     </div>
   )

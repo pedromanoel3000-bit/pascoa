@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { byId, familyCode, joinFamily, list, resetAll, save, setMe, useStore, useSyncStatus } from './store.js'
 import { AVATARS, COLORS } from './utils.js'
 import { Avatar, Field } from './ui.jsx'
@@ -50,7 +50,57 @@ export const PAGES = {
   projetos: { label: 'Projetos', ic: 'projetos', tint: '#5b4bdb', C: Projetos },
   settings: { label: 'Configurações', ic: 'settings', tint: '#6e6c80', C: Settings },
 }
-const BOTTOM = ['home', 'calendar', 'lists', 'chat']
+const BOTTOM = ['home', 'calendar', 'tasks', 'lists']
+// Menu de baixo: nomes curtos; "Mercado" abre direto a lista de compras.
+const NAV = {
+  home: { rotulo: 'Hoje', href: '#home' },
+  calendar: { rotulo: 'Semana', href: '#calendar' },
+  tasks: { rotulo: 'Tarefas', href: '#tasks' },
+  lists: { rotulo: 'Mercado', href: '#lists/new' },
+}
+// O + do meio: criar qualquer coisa.
+const CRIAR = [
+  ['#calendar/new', 'calendar', 'Evento', '#3e63dd'],
+  ['#tasks/new', 'tasks', 'Tarefa', '#5e6b3a'],
+  ['#lists/new', 'list', 'Compra', '#12a594'],
+  ['#budget/new', 'budget', 'Gasto', '#18794e'],
+  ['#notes/new', 'notes', 'Nota', '#ad7f00'],
+  ['#projetos/new', 'projetos', 'Projeto', '#a84a26'],
+]
+function Criar({ onClose, onMagia }) {
+  useEffect(() => {
+    const k = (e) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [onClose])
+  return (
+    <>
+      <div className="criar-fundo" onClick={onClose} />
+      <div className="criar" role="dialog" aria-label="Criar">
+        <div className="criar-grade">
+          {CRIAR.map(([href, ic, rotulo, cor]) => (
+            <a key={href} href={href} className="criar-op" style={{ '--t': cor }} onClick={onClose}>
+              <span className="tile-ic">
+                <Icon name={ic} size={22} />
+              </span>
+              {rotulo}
+            </a>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="criar-magia"
+          onClick={() => {
+            onClose()
+            onMagia()
+          }}
+        >
+          <Icon name="spark" size={20} /> Escrever ou falar: “dentista amanhã às 15h”
+        </button>
+      </div>
+    </>
+  )
+}
 const NOT_IN_MORE = ['notifications'] // fica no sino do topo
 // Telas com `dentro` não aparecem no menu: abrem a partir de outra tela (Radar e Localização, em Configurações).
 const noMenu = ([, p]) => !p.dentro
@@ -92,16 +142,24 @@ export default function App() {
   }, [])
 
   // Cor escolhida pela família (Configurações → Cor do app).
+  // Sem cor escolhida, cada visual usa a sua: verde-oliva no visual Casa, roxo no Clássico.
   useEffect(() => {
-    const c = brand || '#5b4bdb'
-    document.documentElement.style.setProperty('--brand', c)
-    if (!document.documentElement.dataset.tema) document.querySelector('meta[name=theme-color]')?.setAttribute('content', c)
+    const raiz = document.documentElement.style
+    if (brand) {
+      raiz.setProperty('--brand', brand)
+      raiz.setProperty('--brand-familia', brand)
+    } else {
+      raiz.removeProperty('--brand')
+      raiz.removeProperty('--brand-familia')
+    }
+    if (document.documentElement.dataset.tema === 'classico') document.querySelector('meta[name=theme-color]')?.setAttribute('content', brand || '#5b4bdb')
   }, [brand])
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [page])
   // Barra mágica: abre pelo ✨, pela barra do Início ou com Ctrl/⌘ + K.
   const [magia, setMagia] = useState(null)
+  const [criando, setCriando] = useState(false) // menu do + do meio aberto
   useEffect(() => {
     const abrir = (e) => setMagia({ texto: typeof e.detail === 'string' ? e.detail : '' })
     const tecla = (e) => {
@@ -160,13 +218,20 @@ export default function App() {
       </aside>
       <main className="content">
         <div className="topbar">
+          <a href="#more" className="icon-btn topo-menu" aria-label="Todas as telas">
+            <Icon name="menu" />
+          </a>
           <span className="brand">
-            <img src="/icon.svg" alt="" /> {famName}
+            <img src="/icon.svg" alt="" /> <span className="brand-nome">{famName}</span>
           </span>
           <SyncBadge />
           <button type="button" className="icon-btn magia-btn" onClick={() => setMagia({ texto: '' })} aria-label="Barra mágica: criar ou buscar">
             <Icon name="spark" />
           </button>
+          <a href="#chat" className="icon-btn topo-chat" aria-label={unread ? `Chat: ${unread} ${unread === 1 ? 'mensagem nova' : 'mensagens novas'}` : 'Chat'}>
+            <Icon name="chat" />
+            {unread > 0 && <b className="badge">{unread}</b>}
+          </a>
           <NotifBell />
           <a href="#settings">
             <Avatar member={me} size={32} />
@@ -179,23 +244,24 @@ export default function App() {
       {magia && <Magia paginas={PAGES} textoInicial={magia.texto} onClose={() => setMagia(null)} />}
       <AnuncioTela />
       <Toaster />
-      <nav className="bottom-nav">
-        {BOTTOM.map((k) => (
-          <a key={k} href={'#' + k} className={page === k ? 'on' : ''}>
-            <span className="nav-ic">
-              <Icon name={PAGES[k].ic} />
-            </span>
-            {PAGES[k].label}
-            {k === 'chat' && unread > 0 && <b className="badge">{unread}</b>}
-          </a>
+      <nav className="bottom-nav" aria-label="Menu principal">
+        {BOTTOM.map((k, i) => (
+          <Fragment key={k}>
+            {i === 2 && (
+              <button type="button" className={'nav-criar' + (criando ? ' aberto' : '')} onClick={() => setCriando((c) => !c)} aria-label={criando ? 'Fechar' : 'Criar'} aria-expanded={criando}>
+                <Icon name="plus" size={26} stroke={2.4} />
+              </button>
+            )}
+            <a href={NAV[k].href} className={page === k ? 'on' : ''} aria-current={page === k ? 'page' : undefined}>
+              <span className="nav-ic">
+                <Icon name={PAGES[k].ic} />
+              </span>
+              {NAV[k].rotulo}
+            </a>
+          </Fragment>
         ))}
-        <a href="#more" className={page === 'more' || !BOTTOM.includes(page) ? 'on' : ''}>
-          <span className="nav-ic">
-            <Icon name="menu" />
-          </span>
-          Mais
-        </a>
       </nav>
+      {criando && <Criar onClose={() => setCriando(false)} onMagia={() => setMagia({ texto: '' })} />}
     </div>
   )
 }

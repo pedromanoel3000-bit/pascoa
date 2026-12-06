@@ -38,7 +38,7 @@ export default function Wishes() {
 
   return (
     <div className="page">
-      <PageHeader title="Lista de desejos" />
+      <PageHeader kicker="Desejos" title="Lista de *desejos*" />
       <div className="conv-tabs">
         {members.map((m) => (
           <button key={m.id} className={'chip' + (m.id === person.id ? ' on' : '')} style={{ '--c': m.color }} onClick={() => setOwner(m.id)}>

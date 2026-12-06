@@ -60,7 +60,7 @@ export default function Meals() {
 
   return (
     <div className="page">
-      <PageHeader title="Refeições">
+      <PageHeader kicker="Refeições" title="O que tem para *comer*">
         <Segmented options={[['cardapio', 'Cardápio'], ['receitas', `Receitas${recipes.length ? ' · ' + recipes.length : ''}`]]} value={aba} onChange={setAba} />
       </PageHeader>
 

@@ -114,25 +114,41 @@ export default function Tasks() {
   const score = members
     .map((m) => ({ m, n: feitas.filter((t) => quemGanhaPontos(t).includes(m.id)).reduce((s, t) => s + (Number(t.points) || 1), 0) }))
     .sort((a, b) => b.n - a.n)
+  const total = score.reduce((soma, x) => soma + x.n, 0)
+  const maior = Math.max(1, ...score.map((x) => x.n))
+  const feitasSemana = feitas.length
 
   return (
     <div className="page">
-      <PageHeader title="Tarefas">
-        <Segmented options={[['all', 'Todas'], ['mine', 'Minhas']]} value={filter} onChange={setFilter} />
-      </PageHeader>
+      <PageHeader kicker="Tarefas" title="Como a gente *divide*" />
 
-      <div className="card score">
-        <h3>🏆 Pontos da semana</h3>
-        <div className="score-row">
-          {score.map(({ m, n }) => (
-            <div key={m.id} className="score-item">
-              <Avatar member={m} size={40} />
-              <b>{n}</b>
-              <small>{m.name}</small>
-            </div>
-          ))}
+      <section className="pontos" aria-label="Pontos da semana">
+        <div className="pontos-topo">
+          <span className="grow">
+            <small>Pontos da semana</small>
+            <b>
+              {total} <em className="destaque">{total === 1 ? 'ponto' : 'pontos'}</em>
+            </b>
+          </span>
+          <small className="pontos-feitas">
+            {feitasSemana} {feitasSemana === 1 ? 'tarefa feita' : 'tarefas feitas'}
+            <br />
+            nos últimos 7 dias
+          </small>
         </div>
-      </div>
+        {score.map(({ m, n }) => (
+          <div key={m.id} className="score-item">
+            <Avatar member={m} size={28} />
+            <span className="pontos-nome">{m.name}</span>
+            <span className="pontos-barra">
+              <i style={{ width: `${(n / maior) * 100}%` }} />
+            </span>
+            <b>{n}</b>
+          </div>
+        ))}
+      </section>
+
+      <Segmented options={[['all', 'Todas'], ['mine', 'Minhas']]} value={filter} onChange={setFilter} />
 
       {open.length === 0 && <Empty icon="✅" text="Nenhuma tarefa pendente." />}
       {open.map((t) => (

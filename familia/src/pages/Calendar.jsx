@@ -88,7 +88,7 @@ export default function Calendar() {
 
   return (
     <div className="page">
-      <PageHeader title="Agenda">
+      <PageHeader kicker="Agenda" title="A *semana*">
         <Segmented options={[['month', 'Mês'], ['agenda', 'Próximos']]} value={view} onChange={setView} />
       </PageHeader>
       <MemberPicker value={filter} onChange={setFilter} />

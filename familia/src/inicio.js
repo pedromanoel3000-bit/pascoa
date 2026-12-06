@@ -30,6 +30,9 @@ export const MAX_ATALHOS = 10
 
 // id → [nome, o que é]
 export const SECOES = {
+  resumo: ['Resumo do dia', 'Saudação, a semana e quanto a casa já fez hoje'],
+  painel: ['Painel', 'Agenda, tarefas, mercado e projetos com as contagens'],
+  tarefas: ['Suas tarefas', 'O que está com você, para marcar como feito'],
   casa: ['Casa viva', 'O desenho da casa com a saudação'],
   radar: ['Radar', 'O que merece atenção'],
   semana: ['Semana', 'Os próximos 7 dias'],
@@ -38,18 +41,22 @@ export const SECOES = {
   atalhos: ['Atalhos rápidos', 'Os botões que você escolher'],
   hoje: ['Hoje', 'Agenda e refeições do dia'],
   compras: ['Compras', 'A lista, com campo para adicionar'],
-  tarefas: ['Minhas tarefas', 'O que está com você'],
   mural: ['Mural da família', 'Os recados mais recentes, resumidos'],
 }
-export const SECOES_PADRAO = Object.keys(SECOES)
-export const EM_GRADE = ['hoje', 'compras', 'tarefas'] // lado a lado em telas largas
+export const SECOES_PADRAO = ['resumo', 'painel', 'tarefas', 'radar', 'contagens', 'hoje', 'compras', 'mural', 'casa', 'semana', 'magia', 'atalhos']
+// Escondidos de saída no visual novo (dá para ligar em Personalizar o Início).
+export const OCULTAS_PADRAO = ['casa', 'semana', 'magia', 'atalhos']
+// Blocos novos que entram no topo também para quem já tinha personalizado.
+const NOVOS_NO_TOPO = ['resumo', 'painel']
+export const EM_GRADE = ['hoje', 'compras'] // lado a lado em telas largas
 
 // Lê o que foi guardado, descartando o que não existe mais e incluindo blocos novos no fim.
 export function lerInicio(item) {
   const atalhos = Array.isArray(item?.atalhos) ? [...new Set(item.atalhos)].filter((a) => ATALHOS[a]).slice(0, MAX_ATALHOS) : ATALHOS_PADRAO
   const guardadas = Array.isArray(item?.secoes) ? [...new Set(item.secoes)].filter((s) => SECOES[s]) : []
-  const secoes = [...guardadas, ...SECOES_PADRAO.filter((s) => !guardadas.includes(s))]
-  const ocultas = Array.isArray(item?.ocultas) ? item.ocultas.filter((s) => SECOES[s]) : []
+  const novos = guardadas.length ? NOVOS_NO_TOPO.filter((s) => !guardadas.includes(s)) : []
+  const secoes = [...novos, ...guardadas, ...SECOES_PADRAO.filter((s) => !guardadas.includes(s) && !novos.includes(s))]
+  const ocultas = Array.isArray(item?.ocultas) ? item.ocultas.filter((s) => SECOES[s]) : OCULTAS_PADRAO
   return { atalhos, secoes, ocultas }
 }
 

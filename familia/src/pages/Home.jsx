@@ -37,7 +37,72 @@ export default function Home() {
   const pref = lerInicio(byId(st, idInicio(st.me)))
   const [personalizando, setPersonalizando] = useState(false)
 
+  // Hoje na casa: tarefas com prazo até hoje (de todos) e as concluídas hoje.
+  const inicioDoDia = new Date(`${day}T00:00:00`).getTime()
+  const todasTarefas = list(st, 'task')
+  const feitasHoje = todasTarefas.filter((t) => t.done && t.doneAt >= inicioDoDia).length
+  const pendentesHoje = todasTarefas.filter((t) => !t.done && t.due && t.due <= day).length
+  const totalHoje = feitasHoje + pendentesHoje
+  const pctHoje = totalHoje ? Math.round((feitasHoje / totalHoje) * 100) : 0
+  const compras = list(st, 'list').find((l) => /compra/i.test(l.title))
+  const itensCompra = compras ? activeItems(st).filter((i) => i.listId === compras.id && !i.done).length : 0
+  const projetosAtivos = list(st, 'project').filter((p) => p.status !== 'concluido').length
+  const minhasHoje = myTasks.filter((t) => t.due && t.due <= day).length
+
   const blocos = {
+    resumo: () => (
+      <section className="hj">
+        <div className="hj-topo">
+          <Avatar member={me} size={46} />
+          <div className="grow">
+            <small className="muted">{`${WEEKDAYS_LONG[new Date().getDay()]}, ${fmtDate(day, { day: 'numeric', month: 'long' })}`}</small>
+            <h1>
+              {hello}, {me.name}
+            </h1>
+          </div>
+          <button type="button" className="hj-ajustes" onClick={() => setPersonalizando(true)} aria-label="Personalizar o Início">
+            <Icon name="ajustes" size={20} />
+          </button>
+        </div>
+        <nav className="hj-semana" aria-label="Próximos dias">
+          {week.map((d) => {
+            const n = eventsOn(allEvents, people, d).length
+            return (
+              <a key={d} href="#calendar" className={'hj-dia' + (d === day ? ' on' : '')} aria-current={d === day ? 'date' : undefined}>
+                <b>{Number(d.slice(8))}</b>
+                <small>{d === day ? 'hoje' : WEEKDAYS[parseYmd(d).getDay()]}</small>
+                <i className={n ? 'tem' : ''} />
+              </a>
+            )
+          })}
+        </nav>
+        <a href="#tasks" className="hj-heroi">
+          <span className="grow">
+            <small>Hoje na casa{pendentesHoje ? ` · ${pendentesHoje === 1 ? 'falta 1' : `faltam ${pendentesHoje}`}` : ''}</small>
+            <b>
+              {totalHoje ? (
+                <>
+                  {feitasHoje} de {totalHoje} <em className="destaque">feitas</em>
+                </>
+              ) : (
+                <>
+                  Dia <em className="destaque">tranquilo</em>
+                </>
+              )}
+            </b>
+          </span>
+          <Anel pct={pctHoje} />
+        </a>
+      </section>
+    ),
+    painel: () => (
+      <div className="hj-painel">
+        <Bloco href="#calendar" ic="calendar" cor="var(--terra, #a84a26)" n={events.length} txt={events.length === 1 ? 'compromisso hoje' : 'compromissos hoje'} nome="Agenda" />
+        <Bloco href="#tasks" ic="tasks" cor="var(--primary)" n={myTasks.length} txt={myTasks.length === 1 ? 'tarefa com você' : 'tarefas com você'} nome="Tarefas" />
+        <Bloco href="#lists/new" ic="list" cor="#9a6b12" n={itensCompra} txt={itensCompra === 1 ? 'item para comprar' : 'itens para comprar'} nome="Mercado" />
+        <Bloco href="#projetos" ic="projetos" cor="#3d5a6b" n={projetosAtivos} txt="em andamento" nome="Projetos" />
+      </div>
+    ),
     casa: () => <CasaViva saudacao={`${hello}, ${me.name}!`} data={`${WEEKDAYS_LONG[new Date().getDay()]}, ${fmtDate(day, { day: 'numeric', month: 'long' })}`} />,
     radar: () => <RadarCartao />,
     semana: () => (
@@ -118,28 +183,43 @@ export default function Home() {
     ),
     compras: () => <ShoppingCard />,
     tarefas: () => (
-      <section className="card dash-card">
-        <a href="#tasks" className="dash-head">
-          <h3>Minhas tarefas</h3>
-          <span className="muted small">Todas ›</span>
+      <section className="hj-tarefas">
+        <a href="#tasks" className="hj-tit">
+          <h2>
+            Suas <em className="destaque">tarefas</em>
+          </h2>
+          <span className="muted small">{myTasks.length ? `${myTasks.length}${minhasHoje ? ` · ${minhasHoje} para hoje` : ''} ›` : 'Todas ›'}</span>
         </a>
         {myTasks.length ? (
-          myTasks.slice(0, 5).map((t) => (
-            <label key={t.id} className="mini-check">
-              <input
-                type="checkbox"
-                onChange={() => {
-                  vibrate()
-                  toggleTask(t, st.me)
-                  toast(`“${t.title}” concluída 🎉`)
-                }}
-              />
-              <span className="grow">{t.title}</span>
-              {t.due && <small className={t.due < day ? 'late' : 'muted'}>{fmtDate(t.due, { day: 'numeric', month: 'short' })}</small>}
-            </label>
-          ))
+          myTasks.slice(0, 5).map((t) => {
+            const atrasada = t.due && t.due < day
+            return (
+              <div key={t.id} className={'hj-tarefa' + (atrasada ? ' atrasada' : '')}>
+                <a href={'#tasks/' + t.id} className="grow">
+                  <b>{t.title}</b>
+                  <small>
+                    {t.due ? (atrasada ? `venceu ${fmtDate(t.due, { day: 'numeric', month: 'short' })}` : t.due === day ? 'hoje' : fmtDate(t.due, { day: 'numeric', month: 'short' })) : 'sem prazo'}
+                    {Number(t.points) > 1 ? ` · ${t.points} pontos` : ''}
+                    {responsaveis(t).length > 1 ? ` · com ${responsaveis(t).filter((id) => id !== st.me).map((id) => byId(st, id)?.name).filter(Boolean).join(', ')}` : ''}
+                  </small>
+                </a>
+                <button
+                  type="button"
+                  className="hj-feito"
+                  aria-label={`Concluir “${t.title}”`}
+                  onClick={() => {
+                    vibrate()
+                    toggleTask(t, st.me)
+                    toast(`“${t.title}” concluída 🎉`)
+                  }}
+                >
+                  <Icon name="check" size={20} />
+                </button>
+              </div>
+            )
+          })
         ) : (
-          <p className="muted">Tudo feito 🎉</p>
+          <p className="muted hj-vazio">Nada com você agora 🎉</p>
         )}
       </section>
     ),
@@ -177,6 +257,40 @@ export default function Home() {
       </button>
       {personalizando && <Personalizar onClose={() => setPersonalizando(false)} />}
     </div>
+  )
+}
+
+// Anel de progresso do resumo do dia.
+function Anel({ pct }) {
+  const r = 31
+  const c = 2 * Math.PI * r
+  return (
+    <svg className="hj-anel" width="76" height="76" viewBox="0 0 76 76" role="img" aria-label={`${pct}% feito`}>
+      <circle cx="38" cy="38" r={r} fill="none" stroke="currentColor" strokeOpacity=".22" strokeWidth="7" />
+      <circle cx="38" cy="38" r={r} fill="none" stroke="currentColor" strokeWidth="7" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - pct / 100)} transform="rotate(-90 38 38)" />
+      <text x="38" y="43" textAnchor="middle" fill="currentColor" fontSize="15" fontWeight="700">
+        {pct}%
+      </text>
+    </svg>
+  )
+}
+
+function Bloco({ href, ic, cor, n, txt, nome }) {
+  return (
+    <a href={href} className="hj-bloco" style={{ '--t': cor }}>
+      <span className="hj-bloco-topo">
+        <span className="tile-ic">
+          <Icon name={ic} size={20} />
+        </span>
+        <span className="hj-ir" aria-hidden="true">
+          ›
+        </span>
+      </span>
+      <span className="hj-n">
+        <b>{n}</b> {txt}
+      </span>
+      <b className="hj-nome">{nome}</b>
+    </a>
   )
 }
 

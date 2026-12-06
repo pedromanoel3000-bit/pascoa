@@ -29,7 +29,7 @@ export default function Budget() {
 
   return (
     <div className="page">
-      <PageHeader title="Orçamento" />
+      <PageHeader kicker="Orçamento" title="As contas da *casa*" />
       <div className="cal-nav">
         <button className="icon-btn" onClick={() => shift(-1)} aria-label="Mês anterior">
           ‹

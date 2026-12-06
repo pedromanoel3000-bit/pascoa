@@ -14,6 +14,7 @@ const P = {
       <circle cx="12" cy="12" r="1.2" />
     </>
   ),
+  ajustes: <path d="M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4" />,
   list: <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />,
   tasks: (
     <>

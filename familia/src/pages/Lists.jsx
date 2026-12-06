@@ -159,7 +159,7 @@ export default function Lists() {
 
   return (
     <div className="page">
-      <PageHeader title="Listas">
+      <PageHeader kicker="Listas" title="Tudo o que *falta*">
         <button className="btn primary" onClick={() => setEditing({})}>
           + Nova lista
         </button>
@@ -211,7 +211,7 @@ function ListDetail({ lst, onBack, onEdit, editing, setEditing }) {
 
   return (
     <div className="page">
-      <PageHeader title={`${lst.icon || ''} ${lst.title}`}>
+      <PageHeader kicker={`${lst.icon || ''} Lista`} title={/compra/i.test(lst.title) && lst.title.trim().split(/\s+/).length === 1 ? 'Lista de *compras*' : lst.title}>
         <button className="btn ghost" onClick={onBack}>
           ‹ Listas
         </button>

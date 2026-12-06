@@ -1,4 +1,4 @@
-export const COLORS = ['#5b4bdb', '#e5484d', '#12a594', '#f76b15', '#3e63dd', '#d6409f', '#8e4ec6', '#46a758', '#ffb224', '#0090ff']
+export const COLORS = ['#5e6b3a', '#a84a26', '#5b4bdb', '#e5484d', '#12a594', '#f76b15', '#3e63dd', '#d6409f', '#8e4ec6', '#46a758', '#ffb224', '#0090ff']
 export const AVATARS = ['👨', '👩', '👦', '👧', '👴', '👵', '🧑', '👶', '🐶', '🐱', '🦊', '🐻']
 
 export const pad = (n) => String(n).padStart(2, '0')

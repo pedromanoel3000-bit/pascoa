@@ -70,7 +70,7 @@ export default function Projetos() {
 
   return (
     <div className="page">
-      <PageHeader title="Projetos" />
+      <PageHeader kicker="Projetos" title="Planos da *família*" />
       {todos.length > 0 && (
         <section className="pj-resumo">
           <div className="grow">
