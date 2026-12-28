@@ -25,6 +25,8 @@ export const ATALHOS = {
   familia: ['#settings', 'settings', 'Configurações', '#6e6c80', 'Abrir'],
   avisos: ['#notifications', 'bell', 'Notificações', '#f76b15', 'Abrir'],
 }
+/** Os atalhos com o nome certo: para quem tem um plano de dieta, Refeições se chama Dieta. */
+export const atalhosDe = (comDieta) => (comDieta ? { ...ATALHOS, refeicoes: ATALHOS.refeicoes.map((x) => (x === 'Refeições' ? 'Dieta' : x)) } : ATALHOS)
 export const ATALHOS_PADRAO = ['evento', 'tarefa', 'compras', 'mensagem', 'gasto']
 export const MAX_ATALHOS = 10
 

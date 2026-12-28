@@ -192,7 +192,7 @@ function bip() {
   } catch {}
 }
 
-function ModoCozinha({ receita, fator, porcoes, onClose }) {
+export function ModoCozinha({ receita, fator, porcoes, onClose }) {
   const passos = linhas(receita.steps)
   const ings = splitIng(receita.ingredients)
   const [i, setI] = useState(0)

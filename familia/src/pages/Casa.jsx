@@ -6,6 +6,7 @@ import { astro, estadoDaCasa } from '../casa.js'
 import { useClima } from '../clima.js'
 import { activeItems } from './Lists.jsx'
 import { unreadCount } from './Chat.jsx'
+import { useDieta } from './Dieta.jsx'
 
 const CEU = {
   noite: ['#0d1033', '#27306b'],
@@ -42,6 +43,7 @@ const Flor = ({ x, cor, estado }) =>
 export default function CasaViva({ saudacao, data }) {
   const st = useStore()
   const membros = useMembers()
+  const dieta = useDieta()
   const eu = byId(st, st.me)
   const [agora, setAgora] = useState(() => new Date())
   useEffect(() => {
@@ -56,7 +58,7 @@ export default function CasaViva({ saudacao, data }) {
     itensCompra: compras ? activeItems(st).filter((i) => i.listId === compras.id && !i.done).length : 0,
     membros,
     pessoas: [...membros, ...list(st, 'contact')],
-    refeicoesHoje: list(st, 'meal').filter((m) => m.date === hoje).length,
+    refeicoesHoje: dieta ? 1 : list(st, 'meal').filter((m) => m.date === hoje).length,
     naoLidas: unreadCount(st),
     hoje,
     hora: agora.getHours(),

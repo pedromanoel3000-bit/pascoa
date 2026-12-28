@@ -1,5 +1,6 @@
 // Radar: olha os dados da família e aponta o que merece atenção, do mais urgente ao menos.
 // Função pura, usada pelo app (cartão do Início) e pelo servidor (um aviso por dia).
+import { planoAtivo } from './dieta.js'
 import { addDays, daysUntil, joinPt, money, nextBirthday, occursOn, responsaveis, weekdayOf, WEEKDAYS_LONG } from './utils.js'
 
 const fold = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -184,7 +185,7 @@ export function radar({ itens = [], eu, hoje, agoraMin = 0, previsao = null, vis
   // 7. Jantar de amanhã sem plano (só para quem costuma planejar as refeições).
   const refeicoes = de('meal')
   const usa = refeicoes.filter((m) => m.date >= addDays(hoje, -14) && m.date <= hoje).length >= 4
-  if (usa && !refeicoes.some((m) => m.date === amanha && m.slot === 'Jantar')) {
+  if (usa && !planoAtivo(itens, eu) && !refeicoes.some((m) => m.date === amanha && m.slot === 'Jantar')) {
     add({ id: `jantar:${amanha}`, icone: '🍽️', peso: 30, titulo: 'Jantar de amanhã sem plano', texto: 'Vocês costumam planejar as refeições, mas o jantar de amanhã está em branco.', acoes: [{ tipo: 'ir', rotulo: 'Planejar', ir: '#meals' }] })
   }
 

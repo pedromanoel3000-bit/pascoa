@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import net from 'node:net'
 import dns from 'node:dns/promises'
 import { receitaDeHtml } from './src/refeicoes.js'
+import { semPessoa } from './src/dieta.js'
 import { createNotifier } from './notify.js'
 import { privacidadeHtml, termosHtml } from './legal.js'
 import { landingHtml } from './landing.js'
@@ -624,6 +625,10 @@ async function eraseMemberData(key, fam, memberId) {
     if (it.id === memberId || it.createdBy === memberId || it.memberId === memberId || it.to === memberId || it.owner === memberId || it.member === memberId) {
       fotosDele.push(...idsDeFotos(it))
       putItem(key, fam, { id: it.id, type: it.type, deleted: true, createdAt: it.createdAt })
+      n++
+    } else if (it.type === 'dietaPlano' && it.para?.includes(memberId)) {
+      // Plano de dieta feito por outra pessoa: sai quem apagou a conta (porções, meta e peso) e o plano segue com quem ficou.
+      putItem(key, fam, semPessoa(it, memberId) || { id: it.id, type: it.type, deleted: true, createdAt: it.createdAt })
       n++
     }
   }

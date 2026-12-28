@@ -1077,3 +1077,125 @@ img.foto-carregando:not([src]) { visibility: visible; }
 .topbar .brand { min-width: 0; }
 .brand-nome { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .topbar { gap: 6px; }
+
+/* ---------- dieta: uma folha só, com uma coluna por pessoa ---------- */
+.dt { --col: clamp(64px, 19vw, 168px); }
+.dt h2::first-letter, .dt h3::first-letter { text-transform: uppercase; }
+.dt p { margin: 0; }
+.dt button:focus-visible, .dt select:focus-visible { outline: 2px solid var(--eu, var(--primary)); outline-offset: 2px; }
+.dt-so { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.dt-voltar { padding-bottom: 0; }
+.dt-centro { align-self: center; }
+.dt-eu { --eu: color-mix(in srgb, var(--c) 58%, var(--text)); }
+.page .dt-opcoes { display: flex; }
+.page .dt-opcoes.segmented button { flex: 1 1 auto; min-height: 40px; padding: 6px 4px; text-align: center; }
+
+/* faixa dos dias */
+.dt-semana { display: grid; grid-template-columns: 32px repeat(7, minmax(0, 1fr)) 32px; align-items: center; }
+.dt-semana .icon-btn { width: 32px; height: 44px; font-size: 1.5rem; }
+
+/* a folha: nome à esquerda, uma coluna por pessoa */
+.dt .dt-folha { padding: 0 14px; }
+.dt-linha { display: grid; grid-template-columns: minmax(0, 1fr) repeat(var(--n), var(--col)); align-items: center; column-gap: 8px; }
+.dt-linha > :not(:first-child) { text-align: center; }
+.dt-topo { padding: 14px 0 4px; }
+.dt-topo h2 { font-size: 1.5rem; line-height: 1.1; }
+.dt .dt-so-eu { min-height: 38px; padding: 6px 16px; }
+.dt-nomes { position: sticky; top: calc(58px + env(safe-area-inset-top)); z-index: 2; margin: 0 -14px; padding: 6px 14px 10px; background: var(--card); border-radius: var(--radius); align-items: end; }
+.dt-nomes b, .dt-nomes small { display: block; }
+.dt-nomes b { color: var(--eu); }
+.dt-nomes .dt-eu small { font-size: .8rem; font-weight: 600; white-space: nowrap; }
+
+/* o prato */
+.dt-prato { display: block; width: 100%; max-width: 148px; margin: 0 auto; }
+.dt-prato-borda { fill: var(--card); stroke: var(--line); stroke-width: 1.6; }
+.dt-prato-fundo { fill: var(--bg); stroke: var(--line); stroke-width: 1; }
+.dt-fatia { fill: color-mix(in srgb, var(--c) 42%, var(--bg)); stroke: var(--bg); stroke-width: 2.4; stroke-linejoin: round; transform-box: view-box; transform-origin: 50px 50px; transition: transform .35s ease-in, opacity .35s ease-in; }
+.dt-fatia.vez { fill: var(--eu); }
+.dt-fatia.comida { transform: scale(0); opacity: 0; }
+
+/* treino e refeições */
+.dt-treino { padding: 10px 0; border-top: 2px solid var(--line); }
+.dt-linha.dt-treino > p { grid-column: 1 / -1; margin-top: 4px; text-align: left; }
+.dt-chave { display: inline-grid; place-items: center; width: 56px; height: 44px; }
+.dt-chave i { position: relative; width: 46px; height: 27px; border-radius: 99px; background: color-mix(in srgb, var(--muted) 45%, var(--card)); transition: background .15s; }
+.dt-chave i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 21px; height: 21px; border-radius: 50%; background: var(--card); transition: transform .15s; }
+.dt-chave[aria-checked='true'] i { background: var(--eu); }
+.dt-chave[aria-checked='true'] i::after { transform: translateX(19px); }
+.dt-ref { padding: 10px 0; border-top: 2px solid var(--line); }
+.dt-abrir { display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; column-gap: 8px; min-height: 60px; text-align: left; }
+.dt-abrir small { color: var(--muted); font-size: .8rem; }
+.dt-abrir b { font-size: 1.25rem; line-height: 1.2; letter-spacing: -.02em; }
+.dt-abrir small::after { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 0 3px 9px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; }
+.dt-ref.aberta .dt-abrir small::after { transform: translateY(3px) rotate(225deg); }
+.dt-abrir span { flex-basis: 100%; color: var(--muted); font-size: .92rem; }
+.dt-ok { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--eu) 55%, var(--line)); color: color-mix(in srgb, var(--eu) 30%, var(--card)); transition: background .15s, color .15s; }
+.dt-ok.on { background: var(--eu); border-color: var(--eu); color: var(--card); }
+.dt-ok + small { display: block; margin-top: 3px; font-size: .78rem; color: var(--muted); white-space: nowrap; }
+.dt-ref.comida { padding: 0; }
+.dt-ref.comida .dt-abrir { min-height: 44px; }
+.dt-ref.comida .dt-abrir b { color: var(--muted); font-size: 1rem; }
+.dt-ref.comida .dt-abrir span, .dt-ref.comida .dt-ok + small { display: none; }
+.dt-ref.comida .dt-ok { border-color: transparent; background: none; color: var(--eu); }
+.dt-corpo { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; }
+.dt-corpo .btn { align-self: flex-start; }
+.dt-itens .dt-linha { min-height: 50px; padding: 6px 0; border-top: 1px solid var(--line); }
+.dt-itens .dt-linha:first-child { border-top: 0; }
+.dt-itens .dt-linha > :first-child { line-height: 1.25; }
+.dt-itens .dt-linha > :first-child small { display: block; font-size: .8rem; }
+.page .dt-itens select { min-height: 44px; max-width: 220px; padding: 6px 8px; }
+.dt-qtd { color: var(--eu); }
+.dt-qtd b { font-size: 1.55rem; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.dt-qtd small { margin-left: 3px; font-size: .78rem; }
+.dt-qtd.nada { color: var(--muted); font-size: .84rem; }
+.dt-livre { display: block; font-size: .84rem; font-weight: 600; line-height: 1.15; }
+.foi .dt-qtd { opacity: .45; }
+.dt-panela { padding: 11px 13px; border-radius: 12px; background: var(--bg); line-height: 1.45; }
+.dt-total { padding: 14px 0 16px; border-top: 2px solid var(--line); font-size: .86rem; color: var(--muted); }
+.dt-total .dt-linha { min-height: 24px; }
+.dt-total .dt-linha:first-child { font-weight: 700; font-size: .92rem; letter-spacing: -.02em; color: var(--text); white-space: nowrap; }
+
+/* semana, compras, receitas e peso */
+.dt-padrao { display: flex; flex-direction: column; gap: 4px; padding-bottom: 16px; }
+.dt-padrao h3 { margin: 0; font-size: 1.1rem; }
+.dt-padrao .dt-chave { margin: 0; }
+.dt-mercado .card { margin-bottom: 12px; break-inside: avoid; }
+.dt-mercado .card:last-child { margin-bottom: 0; }
+.dt-mercado h3 { margin-bottom: 2px; }
+.dt-mercado b { text-align: right; white-space: nowrap; }
+.dt-enviar { position: sticky; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 3; display: grid; }
+.dt-enviar .btn { text-align: center; box-shadow: 0 0 0 6px var(--bg); }
+.dt-duas { display: grid; gap: 18px 28px; align-items: start; }
+.dt-duas .dt-opcoes { flex: none; width: 168px; }
+.dt-receita { display: flex; flex-direction: column; gap: 14px; line-height: 1.45; }
+.dt-receita h3 { margin-bottom: 4px; }
+.dt-lista { list-style: none; margin: 0; padding: 0; }
+.dt-lista li { display: flex; align-items: center; gap: 10px; min-height: 42px; border-top: 1px solid var(--line); }
+.dt-lista li:first-child { border-top: 0; }
+.dt-lista li span { flex: 1; }
+.dt-lista li b { white-space: nowrap; }
+.dt-cozinhar { margin-top: 14px; }
+.dt-trocas { margin: 0; }
+.dt-trocas div { padding: 10px 0; border-top: 1px solid var(--line); }
+.dt-trocas div:first-child { border-top: 0; }
+.dt-trocas dt { font-weight: 700; }
+.dt-trocas dd { margin: 2px 0 0; color: var(--muted); line-height: 1.4; }
+.dt-frutas { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); column-gap: 24px; }
+.dt .dt-frutas li { border-top: 1px solid var(--line); }
+.dt-peso { display: flex; flex-direction: column; gap: 12px; }
+.dt-peso h2 { color: var(--eu); }
+.dt-peso form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto; gap: 8px; align-items: end; }
+.page .dt-peso form input, .page .dt-peso form .btn { height: 48px; }
+.dt-conselho h3 { margin-bottom: 2px; font-size: 1.15rem; }
+.dt-curva { display: block; width: 100%; height: auto; }
+.dt-curva text { font-size: 12px; fill: var(--muted); }
+.dt-curva line { stroke: var(--line); stroke-width: 1.5; }
+.dt-curva .faixa { fill: var(--eu); opacity: .17; }
+.dt-curva polyline { fill: none; stroke: var(--eu); stroke-width: 2.5; stroke-linejoin: round; }
+.dt-curva circle { fill: var(--eu); }
+.dt-regras { display: grid; gap: 6px; margin: 0 0 12px; padding-left: 20px; line-height: 1.4; }
+html[data-tema='festa'] .dt-opcoes button:not(.on) { color: #fff; }
+@media (max-width: 340px) { .dt-nomes .dt-eu { font-size: .88em; } }
+@media (min-width: 700px) { .dt-mercado { columns: 2; column-gap: 12px; } .dt-duas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .dt-enviar { bottom: 20px; } }
+@media (prefers-reduced-motion: reduce) { .dt * { transition: none !important; } }
