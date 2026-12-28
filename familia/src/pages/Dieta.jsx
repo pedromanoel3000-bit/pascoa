@@ -468,7 +468,7 @@ function Compras({ p }) {
     vibrate()
     toast(`🛒 ${novos.length} ${novos.length === 1 ? 'item foi' : 'itens foram'} para as compras`, { label: 'Desfazer', run: () => novos.forEach((n) => remove(n.id)) })
   }
-  const travessas = receitas.map((r) => `Inclui ${r.nome.toLowerCase()} para ${r.vezes === 1 ? 'uma travessa' : `${r.vezes} travessas`}${r.sobra ? `, com ${r.sobra === 1 ? '1 pedaço' : `${r.sobra} pedaços`} para congelar` : ''}.`)
+  const travessas = receitas.map((r) => `Inclui ${r.vezes === 1 ? '1 travessa' : `${r.vezes} travessas`} de ${r.nome.toLowerCase()}${r.sobra ? `, com ${r.sobra === 1 ? '1 pedaço' : `${r.sobra} pedaços`} para congelar` : ''}.`)
   return (
     <>
       <p className="muted small">{['Uma semana' + paraTodos(p) + '. Desmarque o que já tem em casa.', ...travessas, p.notaCompras].filter(Boolean).join(' ')}</p>

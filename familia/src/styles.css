@@ -1170,7 +1170,7 @@ img.foto-carregando:not([src]) { visibility: visible; }
 .dt-receita { display: flex; flex-direction: column; gap: 14px; line-height: 1.45; }
 .dt-receita h3 { margin-bottom: 4px; }
 .dt-lista { list-style: none; margin: 0; padding: 0; }
-.dt-lista li { display: flex; align-items: center; gap: 10px; min-height: 42px; border-top: 1px solid var(--line); }
+.dt-lista li { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 7px 0; line-height: 1.3; border-top: 1px solid var(--line); }
 .dt-lista li:first-child { border-top: 0; }
 .dt-lista li span { flex: 1; }
 .dt-lista li b { white-space: nowrap; }
