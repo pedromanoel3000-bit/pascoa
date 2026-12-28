@@ -4,6 +4,9 @@
 // Dados de uma pessoa só: treino, preferências do radar e do início.
 const PESSOAIS = new Set(['treinoPrograma', 'treinoSessao', 'treinoRascunho', 'treinoCardio', 'radarVisto', 'radarAviso', 'inicioPref'])
 
+// Dieta: o plano, as escolhas do dia, o que cada um comeu e os pesos são só das pessoas do plano (campo `para`).
+const DA_DIETA = new Set(['dietaPlano', 'dietaDia', 'dietaMarca', 'dietaPeso'])
+
 const sufixo = (id) => String(id || '').split('-').pop()
 
 /** O único membro que pode ver o item (ou null se o item é de todos). */
@@ -13,8 +16,9 @@ export function dono(it) {
   return null
 }
 
-/** Os dois membros de uma conversa privada (ou null se for o grupo da família). */
+/** Quem divide o item: os dois de uma conversa privada ou as pessoas da dieta (ou null se é de todos). */
 export function participantes(it) {
+  if (DA_DIETA.has(it.type)) return Array.isArray(it.para) ? it.para : []
   return it.type === 'message' && typeof it.conv === 'string' && it.conv !== 'family' ? it.conv.split('|') : null
 }
 

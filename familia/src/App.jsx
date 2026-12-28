@@ -10,6 +10,7 @@ import Calendar from './pages/Calendar.jsx'
 import Lists from './pages/Lists.jsx'
 import Tasks from './pages/Tasks.jsx'
 import Meals from './pages/Meals.jsx'
+import Dieta, { useDieta } from './pages/Dieta.jsx'
 import Chat from './pages/Chat.jsx'
 import Photos from './pages/Photos.jsx'
 import Contacts from './pages/Contacts.jsx'
@@ -50,6 +51,8 @@ export const PAGES = {
   projetos: { label: 'Projetos', ic: 'projetos', tint: '#5b4bdb', C: Projetos },
   settings: { label: 'Configurações', ic: 'settings', tint: '#6e6c80', C: Settings },
 }
+// Para quem tem um plano de dieta, a aba Refeições vira Dieta (mesmo lugar e mesmo endereço, #meals).
+const PAGES_DIETA = { ...PAGES, meals: { ...PAGES.meals, label: 'Dieta', C: Dieta } }
 const BOTTOM = ['home', 'calendar', 'tasks', 'lists']
 // Menu de baixo: nomes curtos; "Mercado" abre direto a lista de compras.
 const NAV = {
@@ -126,6 +129,7 @@ export default function App() {
   const st = useStore()
   const page = useHashPage()
   const me = byId(st, st.me)
+  const paginas = useDieta() ? PAGES_DIETA : PAGES
   usePendingReads()
   const brand = byId(st, 'family')?.color
   const auth = useAuth()
@@ -198,7 +202,7 @@ export default function App() {
 
   const unread = unreadCount(st)
   const notifCount = unreadNotifs(st)
-  const Page = page === 'more' ? More : PAGES[page].C
+  const Page = page === 'more' ? More : paginas[page].C
   const famName = byId(st, 'family')?.name || 'Nosso Lar'
 
   return (
@@ -207,7 +211,7 @@ export default function App() {
         <div className="brand">
           <img src="/icon.svg" alt="" /> {famName}
         </div>
-        {Object.entries(PAGES).filter(noMenu).map(([k, p]) => (
+        {Object.entries(paginas).filter(noMenu).map(([k, p]) => (
           <a key={k} href={'#' + k} className={'side-link' + (secaoDe(page) === k ? ' on' : '')}>
             <Icon name={p.ic} size={20} /> {p.label}
             {k === 'chat' && unread > 0 && <b className="badge">{unread}</b>}
@@ -239,9 +243,9 @@ export default function App() {
         </div>
         <AvisoAssinatura />
         {page === 'home' && <AnuncioTeste />}
-        <Page key={page} />
+        <Page key={page} paginas={paginas} />
       </main>
-      {magia && <Magia paginas={PAGES} textoInicial={magia.texto} onClose={() => setMagia(null)} />}
+      {magia && <Magia paginas={paginas} textoInicial={magia.texto} onClose={() => setMagia(null)} />}
       <AnuncioTela />
       <Toaster />
       <nav className="bottom-nav" aria-label="Menu principal">
@@ -266,11 +270,11 @@ export default function App() {
   )
 }
 
-function More() {
+function More({ paginas }) {
   return (
     <div className="page">
       <div className="more-grid">
-        {Object.entries(PAGES)
+        {Object.entries(paginas)
           .filter(noMenu)
           .filter(([k]) => !BOTTOM.includes(k) && !NOT_IN_MORE.includes(k))
           .map(([k, p]) => (

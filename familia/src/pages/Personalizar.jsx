@@ -2,7 +2,8 @@ import { byId, save, useStore } from '../store.js'
 import { Modal } from '../ui.jsx'
 import { Icon } from '../icons.jsx'
 import { vibrate } from '../toast.jsx'
-import { ATALHOS, lerInicio, MAX_ATALHOS, mover, SECOES } from '../inicio.js'
+import { useDieta } from './Dieta.jsx'
+import { atalhosDe, lerInicio, MAX_ATALHOS, mover, SECOES } from '../inicio.js'
 
 export const idInicio = (me) => 'inicio-' + me
 
@@ -11,6 +12,7 @@ export default function Personalizar({ onClose }) {
   const st = useStore()
   const id = idInicio(st.me)
   const pref = lerInicio(byId(st, id))
+  const ATALHOS = atalhosDe(useDieta())
   const gravar = (novo) => {
     vibrate()
     save('inicioPref', { id, ...pref, ...novo })

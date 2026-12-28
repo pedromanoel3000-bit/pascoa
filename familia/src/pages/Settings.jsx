@@ -5,6 +5,8 @@ import { Avatar, Field, Modal, PageHeader, useMembers } from '../ui.jsx'
 import { toast } from '../toast.jsx'
 import { aplicarTema, TEMAS, temaAtual } from '../tema.js'
 import PushSettings, { ServerWarning } from './PushSettings.jsx'
+import { ImportarDieta } from './Dieta.jsx'
+import { ehPlano } from '../dieta.js'
 import Conta from './Conta.jsx'
 import { Icon } from '../icons.jsx'
 
@@ -13,6 +15,7 @@ export default function Settings() {
   const members = useMembers()
   const family = byId(st, 'family')
   const [editing, setEditing] = useState(null)
+  const [plano, setPlano] = useState(null) // texto de um plano de dieta escolhido em Restaurar backup
   const [tema, setTema] = useState(temaAtual)
   const [famName, setFamName] = useState(family?.name || '')
   const invite = `${location.origin}/  —  código: ${st.family}`
@@ -35,7 +38,9 @@ export default function Settings() {
   const upload = (e) => {
     const f = e.target.files[0]
     if (!f) return
+    e.target.value = '' // deixa escolher o mesmo arquivo de novo
     f.text().then((t) => {
+      if (ehPlano(t)) return setPlano(t)
       try {
         importBackup(t)
         toast('Backup importado')
@@ -145,7 +150,7 @@ export default function Settings() {
         </button>
         <label className="btn ghost">
           Restaurar backup
-          <input type="file" accept="application/json" hidden onChange={upload} />
+          <input type="file" accept=".json,application/json" hidden onChange={upload} />
         </label>
         <button
           className="btn danger"
@@ -160,6 +165,7 @@ export default function Settings() {
         {Object.keys(getState().pending).length} alteração(ões) aguardando envio
       </p>
       {editing && <MemberForm initial={editing} onClose={() => setEditing(null)} />}
+      {plano && <ImportarDieta texto={plano} onClose={() => setPlano(null)} />}
     </div>
   )
 }

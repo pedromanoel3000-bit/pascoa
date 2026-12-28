@@ -10,9 +10,11 @@ import { abrirMagia } from './Magia.jsx'
 import CasaViva from './Casa.jsx'
 import { RadarCartao } from './Radar.jsx'
 import Personalizar, { idInicio } from './Personalizar.jsx'
-import { ATALHOS, EM_GRADE, lerInicio } from '../inicio.js'
+import { atalhosDe, EM_GRADE, lerInicio } from '../inicio.js'
 import { toggleTask } from './Tasks.jsx'
 import { SLOTS } from './Meals.jsx'
+import { useDieta } from './Dieta.jsx'
+import { idDia, resumoDoDia } from '../dieta.js'
 import { activeItems, addItems, ItemSuggestions, porOrdem } from './Lists.jsx'
 
 export default function Home() {
@@ -29,6 +31,9 @@ export default function Home() {
   const meal = list(st, 'meal')
     .filter((m) => m.date === day)
     .sort((a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot))
+  const dieta = useDieta()
+  const ATALHOS = atalhosDe(dieta)
+  const refeicoesDeHoje = dieta ? resumoDoDia(dieta, day, byId(st, idDia(dieta, day))) : meal.map((m) => `${m.slot}: ${m.title}`).join(' · ')
   const posts = list(st, 'post').sort((a, b) => b.createdAt - a.createdAt)
   const hour = new Date().getHours()
   const hello = hour < 5 ? 'Boa noite' : hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite'
@@ -174,9 +179,9 @@ export default function Home() {
         ) : (
           <p className="muted">Dia livre ✨</p>
         )}
-        {meal.length > 0 && (
+        {refeicoesDeHoje && (
           <a href="#meals" className="meal-today">
-            🍽️ {meal.map((m) => `${m.slot}: ${m.title}`).join(' · ')}
+            🍽️ {refeicoesDeHoje}
           </a>
         )}
       </section>
