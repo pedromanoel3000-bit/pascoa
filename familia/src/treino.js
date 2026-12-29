@@ -501,6 +501,7 @@ export const PLANOS = {
   hipertrofia: {
     id: 'hipertrofia',
     nome: 'Hipertrofia A–D',
+    resumo: 'Ganhar músculo no corpo todo.',
     descricao: 'Quatro treinos (2 inferiores, 2 superiores), retomada nas 2 primeiras semanas e deload na 8ª.',
     bloco: BLOCO,
     treinos: TREINOS,
@@ -522,6 +523,7 @@ export const PLANOS = {
   recomposicao: {
     id: 'recomposicao',
     nome: 'Recomposição · glúteo e abdômen',
+    resumo: 'Foco em glúteo e abdômen, com meta de cardio.',
     descricao: 'Quatro treinos com glúteo em três deles, retomada leve nas 2 primeiras semanas, esforço subindo até o limite, sem deload e com meta semanal de cardio.',
     bloco: BLOCO,
     treinos: TREINOS_RECOMPOSICAO,

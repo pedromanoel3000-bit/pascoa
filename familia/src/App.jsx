@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState } from 'react'
 import { byId, familyCode, joinFamily, list, resetAll, save, setMe, useStore, useSyncStatus } from './store.js'
 import { AVATARS, COLORS } from './utils.js'
-import { Assunto, Avatar, Field, PageHeader } from './ui.jsx'
+import { Assunto, Avatar, Field } from './ui.jsx'
 import { Icon } from './icons.jsx'
 import { toast, Toaster } from './toast.jsx'
 import { refreshPush } from './push.js'
@@ -28,9 +28,10 @@ import { AnuncioTela, TelaBloqueada } from './pages/Assinatura.jsx'
 import { loadConfig, sair, useAuth } from './auth.js'
 import { migrar } from './fotos.jsx'
 import Mural from './pages/Mural.jsx'
-import Notifications, { NotifBell, unreadNotifs, usePendingReads } from './pages/Notifications.jsx'
+import Notifications, { unreadNotifs, usePendingReads } from './pages/Notifications.jsx'
 import Settings from './pages/Settings.jsx'
 import Projetos from './pages/Projetos.jsx'
+import Mais, { useMais } from './pages/Mais.jsx'
 import { unreadCount } from './pages/Chat.jsx'
 
 // `cor`: a cor do assunto (faixa do topo e ícones), a mesma em todo o app.
@@ -65,9 +66,6 @@ const MENU = [
   ['more', null],
 ]
 const noMenu = (page) => MENU.find(([, telas]) => telas?.includes(page))?.[0] || 'more'
-// O que aparece em Mais (Notificações fica no sino; Radar, dentro de Configurações).
-const EM_MAIS = ['tasks', 'budget', 'treino', 'chat', 'mural', 'photos', 'notes', 'contacts', 'projetos', 'wishes', 'locator', 'settings']
-
 function useHashPage() {
   const get = () => {
     const p = location.hash.slice(1).split('/')[0]
@@ -89,6 +87,7 @@ export default function App() {
   const page = useHashPage()
   const me = byId(st, st.me)
   const paginas = useDieta() ? PAGES_DIETA : PAGES
+  const lugar = useMais()
   usePendingReads()
   const brand = byId(st, 'family')?.color
   const auth = useAuth()
@@ -158,7 +157,7 @@ export default function App() {
 
   const unread = unreadCount(st)
   const notifCount = unreadNotifs(st)
-  const Page = page === 'more' ? More : paginas[page].C
+  const Page = page === 'more' ? Mais : paginas[page].C
   const assunto = page === 'more' ? MAIS : paginas[page]
   const famName = byId(st, 'family')?.name || 'Nosso Lar'
   const contagem = { chat: unread, notifications: notifCount }
@@ -174,7 +173,7 @@ export default function App() {
           <button type="button" className="btn primary side-anotar" onClick={() => setAnotando(true)}>
             <Icon name="plus" size={20} stroke={2.6} /> Anotar
           </button>
-          {Object.entries(paginas).filter(([k]) => k !== 'radar').map(([k, p]) => (
+          {Object.entries(paginas).filter(([k]) => k !== 'radar' && (lugar[k] !== 'fora' || k === page)).map(([k, p]) => (
             <a key={k} href={'#' + k} className={'side-link' + (page === k || (k === 'settings' && page === 'radar') ? ' on' : '')} style={{ '--cor': `var(--${p.cor})` }}>
               <Icon name={p.ic} size={20} /> {p.label}
               {contagem[k] > 0 && <b className="badge">{contagem[k]}</b>}
@@ -205,7 +204,7 @@ export default function App() {
                 <a href={'#' + k} className={on ? 'on' : ''} aria-current={page === k ? 'page' : undefined}>
                   <span className="nav-ic">
                     <Icon name={p.ic} size={26} stroke={on ? 2.3 : 1.9} />
-                    {k === 'more' && unread > 0 && <i className="nav-ponto" aria-label={`${unread} ${unread === 1 ? 'mensagem nova' : 'mensagens novas'}`} />}
+                    {k === 'more' && unread > 0 && lugar.chat !== 'fora' && <i className="nav-ponto" aria-label={`${unread} ${unread === 1 ? 'mensagem nova' : 'mensagens novas'}`} />}
                   </span>
                   {p.label}
                 </a>
@@ -215,30 +214,6 @@ export default function App() {
         </nav>
       </div>
     </Assunto.Provider>
-  )
-}
-
-function More({ paginas, contagem, onBuscar }) {
-  return (
-    <div className="page">
-      <PageHeader title="Mais">
-        <button type="button" className="faixa-bt" onClick={onBuscar} aria-label="Buscar em tudo">
-          <Icon name="lupa" size={24} />
-        </button>
-        <NotifBell />
-      </PageHeader>
-      <div className="mais-grade">
-        {EM_MAIS.map((k) => (
-          <a key={k} href={'#' + k} style={{ '--cor': `var(--${paginas[k].cor})` }}>
-            <span className="mais-ic">
-              <Icon name={paginas[k].ic} size={28} stroke={1.9} />
-              {contagem[k] > 0 && <b className="badge">{contagem[k]}</b>}
-            </span>
-            {paginas[k].label}
-          </a>
-        ))}
-      </div>
-    </div>
   )
 }
 
