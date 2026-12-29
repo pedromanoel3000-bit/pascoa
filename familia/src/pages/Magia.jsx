@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { byId, list, remove, save, useStore } from '../store.js'
 import { comResponsaveis, describeRepeat, finalizeRepeat, fmtDate, money, today } from '../utils.js'
 import { buscar, interpretar, separarItens } from '../magia.js'
-import { Icon } from '../icons.jsx'
+import { Icon, Simbolo } from '../icons.jsx'
 import { toast, vibrate } from '../toast.jsx'
 import { Avatar, useMembers } from '../ui.jsx'
 import { addItems } from './Lists.jsx'
@@ -11,12 +11,12 @@ import { addItems } from './Lists.jsx'
 // Também busca em tudo. Abre pelo ✨ do topo, pela barra do Início ou com Ctrl/⌘ + K.
 
 const TIPOS = {
-  evento: ['📅', 'Evento'],
-  tarefa: ['✅', 'Tarefa'],
-  compras: ['🛒', 'Compras'],
-  gasto: ['💰', 'Gasto'],
-  recado: ['📌', 'Recado'],
-  nota: ['📝', 'Nota'],
+  evento: ['calendar', 'Evento'],
+  tarefa: ['tasks', 'Tarefa'],
+  compras: ['list', 'Compras'],
+  gasto: ['budget', 'Gasto'],
+  recado: ['pin', 'Recado'],
+  nota: ['notes', 'Nota'],
 }
 const EXEMPLOS = ['dentista amanhã às 15h', 'comprar leite, pão e ovos', 'pagar a luz dia 20 todo mês', 'gastei 35,90 no mercado', 'natação toda terça 17h', 'levar o lixo toda segunda para Ana', 'recado: chego mais tarde hoje']
 
@@ -69,30 +69,30 @@ export default function Magia({ paginas, textoInicial = '', onClose }) {
       const date = lido.data || today()
       const ev = save('event', { title: lido.titulo, date, allDay: !lido.hora, start: lido.hora || '09:00', end: lido.fim || '10:00', members: [...new Set([st.me, ...lido.pessoas])], place: '', notes: '', remind: 30, ...rep(date) })
       ids.push(ev.id)
-      resumo = `📅 ${lido.titulo} · ${fmtDate(date)}${lido.hora ? ' às ' + lido.hora : ''}`
+      resumo = `${lido.titulo}, ${fmtDate(date)}${lido.hora ? ' às ' + lido.hora : ''}`
     } else if (tipo === 'tarefa') {
       const due = lido.data || (lido.repeat !== 'none' ? today() : '')
       const t = save('task', { title: lido.titulo, due, ...comResponsaveis([lido.responsavel, ...lido.pessoas]), points: 1, notes: '', ...rep(due || today()) })
       ids.push(t.id)
-      resumo = `✅ ${lido.titulo}${due ? ' · ' + fmtDate(due) : ''}`
+      resumo = `${lido.titulo}${due ? ', ' + fmtDate(due) : ''}`
     } else if (tipo === 'compras') {
       let l = lista()
       if (!l) l = save('list', { title: 'Compras', icon: '🛒' })
       const antes = new Set(list(st, 'listItem').map((i) => i.id))
       const novos = addItems(st, l.id, lido.itens)
-      resumo = novos.length ? `🛒 ${novos.join(', ')} → ${l.title}` : '🛒 Já estava na lista'
+      resumo = novos.length ? `${novos.join(', ')} em ${l.title}` : 'Já estava na lista'
       ids.push({ lista: l.id, titulos: novos, antes })
     } else if (tipo === 'gasto') {
       const g = save('expense', { kind: lido.entrada ? 'in' : 'out', title: lido.titulo || (lido.entrada ? 'Entrada' : 'Gasto'), amount: lido.valor, date: lido.data || today(), category: lido.categoria || 'Outros', member: st.me })
       ids.push(g.id)
-      resumo = `💰 ${lido.entrada ? '+' : '−'} ${money(lido.valor)} · ${g.title}`
+      resumo = `${lido.entrada ? '+' : '−'} ${money(lido.valor)}, ${g.title}`
     } else if (tipo === 'recado') {
       ids.push(save('post', { text: lido.titulo, likes: [], comments: [] }).id)
-      resumo = `📌 ${lido.titulo}`
+      resumo = `${lido.titulo}`
     } else {
       const curto = lido.titulo.length <= 60
       ids.push(save('note', { title: curto ? lido.titulo : lido.titulo.slice(0, 57) + '…', body: curto ? '' : lido.titulo, pinned: false }).id)
-      resumo = `📝 ${lido.titulo.slice(0, 60)}`
+      resumo = `${lido.titulo.slice(0, 60)}`
     }
     vibrate()
     setFeitos((f) => [{ resumo, ids, tipo }, ...f].slice(0, 5))
@@ -141,16 +141,16 @@ export default function Magia({ paginas, textoInicial = '', onClose }) {
   const blocoPrevia = (
       <section className="magia-previa">
         <div className="magia-tipos" role="group" aria-label="Criar como">
-          {Object.entries(TIPOS).map(([k, [emoji, nome]]) => (
+          {Object.entries(TIPOS).map(([k, [ic, nome]]) => (
             <button key={k} type="button" className={'chip' + (k === tipo ? ' on' : '')} aria-pressed={k === tipo} onClick={() => setTipoEscolhido(k)}>
-              {emoji} {k === 'gasto' && lido.entrada ? 'Entrada' : nome}
+              <Icon name={ic} size={18} /> {k === 'gasto' && lido.entrada ? 'Entrada' : nome}
             </button>
           ))}
         </div>
         <Previa tipo={tipo} lido={lido} listaNome={lista()?.title || 'Compras'} />
         {falta && <p className="late small">{falta}</p>}
         <button type="button" className="btn primary big" onClick={criar} disabled={!!falta}>
-          Criar {TIPOS[tipo][1].toLowerCase()} <span className="magia-enter">Enter ↵</span>
+          Criar {TIPOS[tipo][1].toLowerCase()}
         </button>
       </section>
   )
@@ -159,12 +159,12 @@ export default function Magia({ paginas, textoInicial = '', onClose }) {
           <h3 className="section-title">Já existe no app</h3>
           {achados.map((a, i) => (
             <button key={i} type="button" className="magia-achado" onClick={() => ir(a.ir)}>
-              <span>{a.icone}</span>
+              <span className="bola"><Simbolo e={a.icone} /></span>
               <span className="grow">
                 <b>{a.titulo}</b>
                 <small className="muted">{a.sub}</small>
               </span>
-              <span className="muted">›</span>
+              <Icon name="direita" size={16} />
             </button>
           ))}
         </section>
@@ -190,7 +190,7 @@ export default function Magia({ paginas, textoInicial = '', onClose }) {
             </button>
           )}
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Fechar">
-            ✕
+            <Icon name="x" />
           </button>
         </form>
 
@@ -256,7 +256,7 @@ function Previa({ tipo, lido, listaNome }) {
         <div className="magia-tags">
           <span className={'magia-tag ' + (lido.entrada ? 'pos' : 'neg')}>{lido.valor != null ? `${lido.entrada ? '+' : '−'} ${money(lido.valor)}` : 'sem valor'}</span>
           <span className="magia-tag">{lido.categoria || 'Outros'}</span>
-          <span className="magia-tag">📅 {fmtDate(lido.data || today())}</span>
+          <span className="magia-tag">{fmtDate(lido.data || today())}</span>
         </div>
       </div>
     )
@@ -274,13 +274,13 @@ function Previa({ tipo, lido, listaNome }) {
       <div className="magia-tags">
         {tipo === 'evento' ? (
           <>
-            <span className="magia-tag">📅 {fmtDate(lido.data || today(), { weekday: 'short', day: 'numeric', month: 'short' })}</span>
-            <span className="magia-tag">🕒 {lido.hora ? `${lido.hora}${lido.fim ? '–' + lido.fim : ''}` : 'dia inteiro'}</span>
+            <span className="magia-tag">{fmtDate(lido.data || today(), { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+            <span className="magia-tag">{lido.hora ? `${lido.hora}${lido.fim ? '–' + lido.fim : ''}` : 'dia inteiro'}</span>
           </>
         ) : (
-          <span className="magia-tag">📅 {lido.data ? fmtDate(lido.data, { weekday: 'short', day: 'numeric', month: 'short' }) : 'sem prazo'}</span>
+          <span className="magia-tag">{lido.data ? fmtDate(lido.data, { weekday: 'short', day: 'numeric', month: 'short' }) : 'sem prazo'}</span>
         )}
-        {rep && <span className="magia-tag">🔁 {rep}</span>}
+        {rep && <span className="magia-tag">{rep}</span>}
         <Pessoas ids={quem} />
       </div>
     </div>

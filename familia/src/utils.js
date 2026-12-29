@@ -325,7 +325,7 @@ export function eventsOn(events, people, day) {
   for (const p of people) {
     if (p.birthday && p.birthday.slice(5) === md) {
       const age = Number(day.slice(0, 4)) - Number(p.birthday.slice(0, 4))
-      list.push({ id: 'bday-' + p.id, title: `🎂 Aniversário de ${p.name}${age > 0 && age < 130 ? ` (${age})` : ''}`, allDay: true, birthday: true, members: p.type === 'member' ? [p.id] : [] })
+      list.push({ id: 'bday-' + p.id, title: `Aniversário de ${p.name}${age > 0 && age < 130 ? ` (${age})` : ''}`, allDay: true, birthday: true, members: p.type === 'member' ? [p.id] : [] })
     }
   }
   return list.sort((x, y) => (x.allDay ? '' : x.start || '').localeCompare(y.allDay ? '' : y.start || ''))

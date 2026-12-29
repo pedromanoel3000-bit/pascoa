@@ -1,3 +1,4 @@
+import { Icon } from '../icons.jsx'
 import { useEffect, useState } from 'react'
 import { BANNER_KEY, disablePush, enablePush, isIos, isStandalone, loadPrefs, PUSH_CATEGORIES, pushSupported, quickState, refreshPush, testPush, updatePrefs } from '../push.js'
 import { toast } from '../toast.jsx'
@@ -52,7 +53,7 @@ export function ServerWarning() {
   if (health.ok === false)
     return (
       <div className="card warn">
-        <b>⚠️ O servidor não está conseguindo falar com o Supabase</b>
+        <b>O servidor não está conseguindo falar com o Supabase</b>
         <p className="small">
           Os dados ficam só na memória do servidor e se perdem quando ele reinicia. Confira no Render as variáveis SUPABASE_URL e SUPABASE_KEY.
         </p>
@@ -62,7 +63,7 @@ export function ServerWarning() {
   if (health.persistent === false)
     return (
       <div className="card warn">
-        <b>⚠️ O servidor está sem banco de dados</b>
+        <b>O servidor está sem banco de dados</b>
         <p className="small">
           Ele esquece tudo sempre que reinicia (no Render grátis, depois de 15 minutos sem uso). Por isso as notificações param e o app pede para ativar de novo.
           Coloque no Render as variáveis SUPABASE_URL e SUPABASE_KEY do seu projeto no Supabase.
@@ -109,7 +110,6 @@ export default function PushSettings() {
 
   return (
     <div className="card stack" id="notificacoes">
-      <h3>🔔 Notificações neste aparelho</h3>
       {state === 'loading' && <p className="muted">Verificando…</p>}
       {state === 'ios-install' && (
         <>
@@ -131,7 +131,7 @@ export default function PushSettings() {
               ? 'As notificações deste aparelho pararam de funcionar. Toque para reativar — não precisa dar permissão de novo.'
               : 'Receba avisos de mensagens, tarefas e lembretes mesmo com o app fechado.'}
           </p>
-          <button className="btn primary" disabled={busy} onClick={run(enablePush, 'Notificações ativadas 🔔')}>
+          <button className="btn primary" disabled={busy} onClick={run(enablePush, 'Notificações ativadas')}>
             {busy ? 'Ativando…' : state === 'lost' ? 'Reativar notificações' : 'Ativar notificações'}
           </button>
         </>
@@ -193,7 +193,7 @@ export function PushBanner() {
   const [title, text] = BANNER_TEXT[state]
   return (
     <div className={'card push-banner' + (state === 'lost' ? ' lost' : '')}>
-      <span className="push-bell">🔔</span>
+      <span className="push-bell"><Icon name="bell" size={24} /></span>
       <div className="grow">
         <b>{title}</b>
         <p className="muted small">{text}</p>
@@ -209,7 +209,7 @@ export function PushBanner() {
               setBusy(true)
               try {
                 await enablePush()
-                toast('Notificações ativadas 🔔')
+                toast('Notificações ativadas')
               } catch (err) {
                 toast(err.message)
               }
@@ -222,7 +222,7 @@ export function PushBanner() {
         )}
       </div>
       <button className="icon-btn small" onClick={close} aria-label="Fechar">
-        ✕
+        <Icon name="x" size={18} />
       </button>
     </div>
   )

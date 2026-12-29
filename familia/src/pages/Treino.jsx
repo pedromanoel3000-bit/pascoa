@@ -122,7 +122,7 @@ function Descanso() {
       <div className="tr-timer-row">
         <div className="grow">
           <b className="tr-clock">{t.acabou ? 'Bora!' : T.mmss(resta)}</b>
-          <small className="muted">{t.acabou ? t.prox : `Descanso · ${t.nome}`}</small>
+          <small className="muted">{t.acabou ? t.prox : `Descanso, ${t.nome}`}</small>
         </div>
         {!t.acabou && (
           <>
@@ -156,7 +156,7 @@ function TreinoDe() {
   const plano = T.planoDe(programa)
   return (
     <div className="page treino">
-      <PageHeader title="Treino">
+      <PageHeader title="Treino" />
         <Segmented
           options={[
             ['treinar', 'Treinar'],
@@ -166,7 +166,6 @@ function TreinoDe() {
           value={aba}
           onChange={setAba}
         />
-      </PageHeader>
       {aba === 'treinar' && <Sessao programa={programa} plano={plano} />}
       {aba === 'historico' && <Historico programa={programa} plano={plano} />}
       {aba === 'plano' && <Plano programa={programa} plano={plano} />}
@@ -184,15 +183,15 @@ function Ativar() {
   const ativar = (e) => {
     e.preventDefault()
     save('treinoPrograma', { id: progId(st.me), memberId: st.me, plano: planoId, inicio, proximo: 'A', barra: T.lerKg(barra) ?? T.BARRA_PADRAO, proteina: T.lerReps(proteina) })
-    toast('Programa ativado 💪')
+    toast('Programa ativado')
   }
   return (
     <div className="page treino">
       <PageHeader title="Treino" />
       <section className="card stack">
-        <h3>💪 Programa de {plano.bloco} semanas</h3>
+        <h3>Programa de {plano.bloco} semanas</h3>
         <p className="muted small">
-          Quatro treinos em fila: A → B → C → D → A. Faltou um dia, faz o próximo. As semanas contam a partir da data de início e mudam as séries, o esforço (RIR) e o cardio.
+          Quatro treinos em fila: A, B, C, D e de novo A. Faltou um dia, faz o próximo. As semanas contam a partir da data de início e mudam as séries, o esforço (RIR) e o cardio.
         </p>
         <form className="form" onSubmit={ativar}>
           <div className="field">
@@ -399,8 +398,8 @@ function Sessao({ programa, plano }) {
       const proxima = d.diaLeve && meta && !['achar', 'outro'].includes(meta.acao) ? meta : T.calcProxima(e, feitas, info, ant?.series, barra)
       exercicios.push({ id: e.id, nome: e.nome, faixa: `${e.min}–${e.max}`, series: feitas, proxima })
     })
-    if (!exercicios.length) return toast('Marque pelo menos uma série com ✓ antes de concluir')
-    if (faltando && !confirm(`${faltando === 1 ? '1 série ficou' : `${faltando} séries ficaram`} sem ✓ e fica${faltando === 1 ? '' : 'm'} fora do registro. Concluir mesmo assim?`)) return
+    if (!exercicios.length) return toast('Marque pelo menos uma série marcada antes de concluir')
+    if (faltando && !confirm(`${faltando === 1 ? '1 série ficou' : `${faltando} séries ficaram`} sem marcar e fica${faltando === 1 ? '' : 'm'} fora do registro. Concluir mesmo assim?`)) return
     const cardio = tr.cardio && d.cardioFeito ? T.lerReps(d.cardio) || T.lerReps(info.cardio) : null
     const sessao = { memberId: me, plano: plano.id, treino: d.treino, data: d.data, semana, fase: info.fase, exercicios, cardio, diaLeve: !!(plano.diaLeve && d.diaLeve) }
     sessao.registro = T.formatarRegistro(sessao, plano)
@@ -426,8 +425,7 @@ function Sessao({ programa, plano }) {
             Semana {semana}
             {semana <= plano.bloco ? ` de ${plano.bloco}` : ''}
           </b>
-          <span className="muted"> · {info.fase}</span>
-          {atualSemana.ciclo && <span className="muted"> · treino {atualSemana.treino} de {T.TREINOS_POR_SEMANA}</span>}
+          <span className="muted">{info.fase}{atualSemana.ciclo ? `, treino ${atualSemana.treino} de ${T.TREINOS_POR_SEMANA}` : ''}</span>
           <span className="grow" />
           <span className="muted small">
             {feitas}/{total} séries
@@ -448,7 +446,7 @@ function Sessao({ programa, plano }) {
           ))}
         </div>
         <h2 className="tr-titulo">
-          Treino {d.treino} · {tr.nome}, {tr.foco}
+          Treino {d.treino}: {tr.nome}, {tr.foco}
         </h2>
       </section>
 
@@ -524,7 +522,7 @@ function Sessao({ programa, plano }) {
 
       {tr.cardio && (
         <section className={'card tr-cardio' + (d.cardioFeito ? ' completo' : '')}>
-          <h3>Cardio · {info.cardio}</h3>
+          <h3>Cardio, {info.cardio}</h3>
           <p className="muted small">Esteira, bike ou elíptico, num ritmo em que ainda dá para conversar.</p>
           <div className="tr-cardio-row">
             <input
@@ -556,7 +554,7 @@ function Sessao({ programa, plano }) {
       <p className="muted small center">Salva o treino, mostra a meta da próxima vez e passa a fila para o treino {T.proximaLetra(d.treino)}.</p>
 
       {resumo && (
-        <Modal title={`Treino ${resumo.treino} concluído 🎉`} onClose={() => setResumo(null)}>
+        <Modal title={`Treino ${resumo.treino} concluído`} onClose={() => setResumo(null)}>
           <p className="muted small">
             Semana {resumo.semana} · {resumo.fase} · próximo da fila: treino {T.proximaLetra(resumo.treino)}
           </p>
@@ -565,7 +563,7 @@ function Sessao({ programa, plano }) {
               <li key={e.id}>
                 <b>{e.nome}</b>
                 <span className="muted small">{T.formatarSeries(e.series)}</span>
-                <span className="tr-prox">→ próximo: {e.proxima?.texto || '—'}</span>
+                <span className="tr-prox">Próximo: {e.proxima?.texto || '—'}</span>
               </li>
             ))}
           </ul>
@@ -683,7 +681,7 @@ function Historico({ programa, plano }) {
   return (
     <>
       <button className="btn ghost" onClick={() => setImportando(true)}>
-        📥 Importar registro
+        Importar registro
       </button>
 
       <h3 className="section-title">Cargas atuais</h3>
@@ -692,7 +690,7 @@ function Historico({ programa, plano }) {
         return (
           <section key={l} className="card tr-cargas">
             <h3>
-              Treino {l} · {plano.treinos[l].nome}
+              Treino {l}: {plano.treinos[l].nome}
               <small className="muted"> · {ultima ? `último em ${T.dataBR(ultima.data)}` : 'ainda não feito'}</small>
             </h3>
             {plano.treinos[l].exercicios.map((e) => {
@@ -859,7 +857,7 @@ function CardioSemana({ programa, plano, sessoes, semana }) {
           <span>
             <b>{c.minutos} min</b>{' '}
             <button type="button" className="icon-btn small" onClick={() => remove(c.id)} aria-label={`Apagar ${c.tipo} de ${T.dataBR(c.data)}`}>
-              ✕
+              <Icon name="x" size={18} />
             </button>
           </span>
         </div>
@@ -890,7 +888,7 @@ function ResumoTreinos({ plano, barra }) {
     return (
       <details key={l} className="tr-plano-t">
         <summary>
-          <b>Treino {l}</b> · {t.nome}, {t.foco}
+          <b>Treino {l}</b>: {t.nome}, {t.foco}
         </summary>
         <ol>
           {t.exercicios.map((e) => (
@@ -972,7 +970,7 @@ function Plano({ programa, plano }) {
           </select>
         </Field>
         <p className="muted small">
-          Fila A → B → C → D → A: faltou um dia, faz o próximo. Agora é a vez do treino {programa.proximo}
+          Fila A, B, C, D e de novo A: faltou um dia, faz o próximo. Agora é a vez do treino {programa.proximo}
           {porCiclo ? ` (treino ${atual.treino} de ${N} da semana ${hoje})` : ''}.
         </p>
       </section>

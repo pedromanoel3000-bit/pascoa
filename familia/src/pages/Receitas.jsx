@@ -32,7 +32,7 @@ export const jaNaLista = (st) => {
   return (nome) => nomes.has(fold(nome))
 }
 
-export const metaDaReceita = (r) => [r.tempo ? '⏱ ' + duracao(Number(r.tempo)) : null, r.porcoes ? `🍽 ${r.porcoes}` : null].filter(Boolean).join(' · ')
+export const metaDaReceita = (r) => [r.tempo ? duracao(Number(r.tempo)) : null, r.porcoes ? `${r.porcoes} ${Number(r.porcoes) === 1 ? 'porção' : 'porções'}` : null].filter(Boolean).join(', ')
 
 // ---------- ver uma receita ----------
 export function VerReceita({ receita: inicial, onClose, onEditar, onPlanejar }) {
@@ -58,7 +58,7 @@ export function VerReceita({ receita: inicial, onClose, onEditar, onPlanejar }) 
     const titulos = juntarIngredientes([{ ingredientes: ings.filter((_, i) => marcados.has(i)), fator }]).map((x) => x.titulo)
     const novos = paraCompras(st, titulos)
     vibrate()
-    toast(novos.length ? `🛒 ${novos.length} ${novos.length === 1 ? 'item foi' : 'itens foram'} para as compras` : 'Tudo já estava na lista', novos.length ? { label: 'Desfazer', run: () => novos.forEach((n) => remove(n.id)) } : undefined)
+    toast(novos.length ? `${novos.length} ${novos.length === 1 ? 'item foi' : 'itens foram'} para as compras` : 'Tudo já estava na lista', novos.length ? { label: 'Desfazer', run: () => novos.forEach((n) => remove(n.id)) } : undefined)
   }
 
   if (cozinhando) return <ModoCozinha receita={r} fator={fator} porcoes={porcoes} onClose={() => setCozinhando(false)} />
@@ -68,10 +68,10 @@ export function VerReceita({ receita: inicial, onClose, onEditar, onPlanejar }) 
       <div className="rec">
         <div className="rec-meta">
           {r.categoria && <span className="chip">{r.categoria}</span>}
-          {r.tempo ? <span className="chip">⏱ {duracao(Number(r.tempo))}</span> : null}
-          {r.rapida && <span className="chip">⚡ Rápida</span>}
+          {r.tempo ? <span className="chip">{duracao(Number(r.tempo))}</span> : null}
+          {r.rapida && <span className="chip">Rápida</span>}
           <button type="button" className={'chip' + (r.favorita ? ' on' : '')} style={{ '--c': '#ffb224' }} onClick={() => update(r.id, { favorita: !r.favorita })} aria-pressed={!!r.favorita}>
-            {r.favorita ? '⭐ Favorita' : '☆ Favoritar'}
+            {r.favorita ? 'Favorita' : 'Favoritar'}
           </button>
         </div>
         {uso && (
@@ -110,7 +110,7 @@ export function VerReceita({ receita: inicial, onClose, onEditar, onPlanejar }) 
               ))}
             </ul>
             <button type="button" className="btn" disabled={!marcados.size} onClick={enviar}>
-              🛒 Pôr {marcados.size === ings.length ? 'tudo' : marcados.size} na lista de compras
+              Pôr {marcados.size === ings.length ? 'tudo' : marcados.size} na lista de compras
             </button>
           </>
         )}
@@ -156,12 +156,12 @@ export function VerReceita({ receita: inicial, onClose, onEditar, onPlanejar }) 
         <div className="row rec-acoes">
           {passos.length > 0 && (
             <button type="button" className="btn primary" onClick={() => setCozinhando(true)}>
-              👩‍🍳 Modo cozinha
+              Cozinhar passo a passo
             </button>
           )}
           {!planejar && (
             <button type="button" className="btn" onClick={() => setPlanejar({ date: addDays(today(), 1), slot: 'Jantar' })}>
-              📅 Planejar
+              Planejar
             </button>
           )}
           <span className="grow" />
@@ -222,7 +222,7 @@ export function ModoCozinha({ receita, fator, porcoes, onClose }) {
           if (r.acabou || Date.now() < r.fim) return r
           bip()
           vibrate([300, 150, 300, 150, 300])
-          toast(`⏰ Tempo! ${r.nome}`)
+          toast(`Tempo! ${r.nome}`)
           return { ...r, acabou: true }
         })
       )
@@ -244,7 +244,7 @@ export function ModoCozinha({ receita, fator, porcoes, onClose }) {
           <b>{receita.title}</b>
           <small>
             Passo {i + 1} de {passos.length}
-            {porcoes ? ` · ${porcoes} ${Number(receita.porcoes) ? (porcoes === 1 ? 'porção' : 'porções') : '×'}` : ''}
+            {porcoes ? `, ${porcoes} ${Number(receita.porcoes) ? (porcoes === 1 ? 'porção' : 'porções') : '×'}` : ''}
           </small>
         </div>
         <button type="button" className="icon-btn" onClick={onClose} aria-label="Sair do modo cozinha">
@@ -258,7 +258,7 @@ export function ModoCozinha({ receita, fator, porcoes, onClose }) {
         <div className="cozinha-relogios">
           {relogios.map((r) => (
             <button type="button" key={r.id} className={'cozinha-relogio' + (r.acabou ? ' fim' : '')} onClick={() => setRelogios((rs) => rs.filter((x) => x.id !== r.id))} aria-label={`${r.nome}: ${r.acabou ? 'tempo esgotado' : relogio((r.fim - Date.now()) / 1000)}. Toque para tirar`}>
-              ⏱ {r.nome} · <b>{r.acabou ? 'pronto!' : relogio((r.fim - Date.now()) / 1000)}</b> ×
+              {r.nome}: <b>{r.acabou ? 'pronto!' : relogio((r.fim - Date.now()) / 1000)}</b> ×
             </button>
           ))}
         </div>
@@ -275,7 +275,7 @@ export function ModoCozinha({ receita, fator, porcoes, onClose }) {
             <p>{passos[i]}</p>
             {seg && (
               <button type="button" className="btn cozinha-timer" onClick={iniciar}>
-                ⏱ Iniciar {relogio(seg)}
+                Iniciar {relogio(seg)}
               </button>
             )}
           </>
@@ -283,15 +283,15 @@ export function ModoCozinha({ receita, fator, porcoes, onClose }) {
       </div>
       <div className="cozinha-base">
         <button type="button" className="btn ghost" disabled={i === 0 || verIng} onClick={() => setI(i - 1)}>
-          ‹ Anterior
+          Anterior
         </button>
         {ings.length > 0 && (
           <button type="button" className={'btn ghost' + (verIng ? ' on' : '')} onClick={() => setVerIng(!verIng)}>
             {verIng ? 'Voltar ao passo' : 'Ingredientes'}
           </button>
         )}
-        <button type="button" className="btn primary" disabled={verIng} onClick={() => (ultimo ? (toast('Bom apetite! 🍽️'), onClose()) : setI(i + 1))}>
-          {ultimo ? 'Concluir ✓' : 'Próximo ›'}
+        <button type="button" className="btn primary" disabled={verIng} onClick={() => (ultimo ? (toast('Bom apetite!'), onClose()) : setI(i + 1))}>
+          {ultimo ? 'Concluir' : 'Próximo'}
         </button>
       </div>
     </div>
@@ -333,7 +333,7 @@ export function FormReceita({ initial, onClose }) {
             <input inputMode="numeric" value={r.tempo ?? ''} onChange={set('tempo')} placeholder="40" />
           </Field>
           <label className="check rec-check">
-            <input type="checkbox" checked={!!r.favorita} onChange={set('favorita')} /> ⭐ Favorita
+            <input type="checkbox" checked={!!r.favorita} onChange={set('favorita')} /> Favorita
           </label>
         </div>
         <Field label="Ingredientes (um por linha, com a quantidade na frente)">

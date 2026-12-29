@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { byId, list, remove, save, useStore } from '../store.js'
-import { timeAgo } from '../utils.js'
-import { Empty, Fab, Field, Modal, PageHeader, useNewIntent } from '../ui.jsx'
+import { list, remove, save, useStore } from '../store.js'
+import { Empty, Field, Modal, Novo, PageHeader, useNewIntent } from '../ui.jsx'
+import { Icon } from '../icons.jsx'
 import { toast } from '../toast.jsx'
 import { baixarFoto, Foto, novoArquivo } from '../fotos.jsx'
 
@@ -13,32 +13,30 @@ export default function Notes() {
   const notes = list(st, 'note').sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.updatedAt - a.updatedAt)
   return (
     <div className="page">
-      <PageHeader title="Notas e documentos" />
+      <PageHeader title="Notas">
+        <Novo onClick={() => setEditing({})}>Nota</Novo>
+      </PageHeader>
       {notes.length === 0 && <Empty icon="📝" text="Senha do Wi-Fi, carteirinha do plano de saúde, documentos das crianças…" />}
       <div className="notes-grid">
         {notes.map((n) => (
           <button key={n.id} className="card note" onClick={() => setEditing(n)}>
             <b>
-              {n.pinned && '📌 '}
-              {n.title}
+              <span className="grow">{n.title}</span>
+              {n.pinned && <Icon name="pin" size={18} />}
             </b>
             {n.arquivo ? (
               n.arquivoTipo === 'image' ? (
                 <Foto id={n.mini || n.arquivo} />
               ) : (
-                <span>📎 {n.arquivoNome}</span>
+                <span className="anexo"><Icon name="clipe" size={18} /> {n.arquivoNome}</span>
               )
             ) : (
-              n.file && (n.file.startsWith('data:image') ? <img src={n.file} alt="" /> : <span>📎 {n.fileName}</span>)
+              n.file && (n.file.startsWith('data:image') ? <img src={n.file} alt="" /> : <span className="anexo"><Icon name="clipe" size={18} /> {n.fileName}</span>)
             )}
-            <p>{n.body}</p>
-            <small className="muted">
-              {byId(st, n.createdBy)?.name} · {timeAgo(n.updatedAt)}
-            </small>
+            {n.body && <p>{n.body}</p>}
           </button>
         ))}
       </div>
-      <Fab onClick={() => setEditing({})} label="Nova nota" />
       {editing && <NoteForm initial={editing} onClose={() => setEditing(null)} />}
     </div>
   )
@@ -78,7 +76,7 @@ function NoteForm({ initial, onClose }) {
         </Field>
         <div className="row">
           <label className="btn ghost">
-            📎 {enviando ? 'Preparando…' : temAnexo ? 'Trocar anexo' : 'Anexar arquivo'}
+            <Icon name="clipe" size={18} /> {enviando ? 'Preparando…' : temAnexo ? 'Trocar anexo' : 'Anexar arquivo'}
             <input type="file" hidden onChange={attach} disabled={enviando} />
           </label>
           {n.arquivo ? (

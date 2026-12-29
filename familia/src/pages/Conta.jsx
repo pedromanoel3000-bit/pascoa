@@ -1,3 +1,4 @@
+import { Icon } from '../icons.jsx'
 import { useEffect, useState } from 'react'
 import { byId, resetAll, useStore } from '../store.js'
 import { Field, Modal } from '../ui.jsx'
@@ -39,7 +40,6 @@ export default function Conta() {
 
   return (
     <div className="card" id="conta">
-      <h3>Conta e segurança</h3>
       {!auth.token ? (
         <>
           <p className="muted small">
@@ -58,16 +58,16 @@ export default function Conta() {
           {info && !info.protected && (
             <>
               <p className="muted small">Esta família ainda abre só com o código. Proteja-a: depois disso, todos precisam de conta para entrar (quem já usa o app entra de novo com e-mail e senha ou Google, usando o mesmo código).</p>
-              <button className="btn primary" disabled={ocupado} onClick={() => agir(() => proteger(st.family, st.me), 'Família protegida 🔒')}>
+              <button className="btn primary" disabled={ocupado} onClick={() => agir(() => proteger(st.family, st.me), 'Família protegida')}>
                 Proteger esta família
               </button>
             </>
           )}
           {info?.protected && (
             <>
-              <p className="small">🔒 Família protegida. Você é {info.role === 'owner' ? 'o dono' : 'membro'}.</p>
+              <p className="small"><Icon name="cadeado" size={16} /> Família protegida. Você é {info.role === 'owner' ? 'o dono' : 'membro'}.</p>
               <p className="muted small">
-                🔐 Privacidade ativa: seu treino, seus avisos, suas conversas privadas e as reservas de presente que você faz só chegam ao seu aparelho. Quem ganha o presente não vê quem o reservou.
+                Seu treino, seus avisos, suas conversas privadas e as reservas de presente que você faz só chegam ao seu aparelho. Quem ganha o presente não vê quem o reservou.
               </p>
               {info.role === 'owner' && (
                 <>
@@ -85,7 +85,7 @@ export default function Conta() {
                         <b>{a.email}</b>
                         <div className="muted small">
                           {a.role === 'owner' ? 'Dono' : 'Membro'}
-                          {byId(st, a.member) ? ` · ${byId(st, a.member).name}` : ''}
+                          {byId(st, a.member) ? `, ${byId(st, a.member).name}` : ''}
                         </div>
                       </div>
                       {a.role !== 'owner' && (

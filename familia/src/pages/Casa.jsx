@@ -291,17 +291,9 @@ export default function CasaViva({ saudacao, data }) {
           <h1>{saudacao}</h1>
           <p>
             {data}
-            {clima && ` · ${clima.temp}°`}
+            {clima && `, ${clima.temp}°`}
           </p>
         </div>
-      </div>
-      <div className="casa-avisos">
-        {casa.avisos.map((v) => (
-          <a key={v.texto} href={v.ir} className={'casa-aviso' + (v.icone === '✨' ? ' ok' : '')}>
-            <span>{v.icone}</span>
-            {v.texto}
-          </a>
-        ))}
       </div>
     </section>
   )

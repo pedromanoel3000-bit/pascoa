@@ -3,6 +3,7 @@ import { byId, list, remove, save, update, useStore } from '../store.js'
 import { timeAgo } from '../utils.js'
 import { baixarFoto, Foto, novaFoto } from '../fotos.jsx'
 import { toast } from '../toast.jsx'
+import { Icon } from '../icons.jsx'
 import { Avatar, Empty, Modal, PageHeader } from '../ui.jsx'
 
 export default function Photos() {
@@ -36,14 +37,14 @@ export default function Photos() {
   return (
     <div className="page">
       <PageHeader title="Fotos">
-        <label className="btn primary">
-          {busy ? 'Enviando…' : '+ Adicionar fotos'}
+        <label className="faixa-novo">
+          {busy ? 'Enviando…' : <><Icon name="plus" size={20} stroke={2.6} /> Fotos</>}
           <input type="file" accept="image/*" multiple hidden onChange={upload} />
         </label>
       </PageHeader>
-      <div className="conv-tabs">
-        {['all', ...albums].map((a) => (
-          <button key={a} className={'chip' + (album === a ? ' on' : '')} onClick={() => setAlbum(a)}>
+      <div className="filtros">
+        {albums.length > 1 && ['all', ...albums].map((a) => (
+          <button type="button" key={a} className={album === a ? 'on' : ''} aria-pressed={album === a} onClick={() => setAlbum(a)}>
             {a === 'all' ? 'Todas' : a}
           </button>
         ))}
@@ -70,7 +71,7 @@ function Viewer({ photo, onClose }) {
       <div className="row">
         <Avatar member={byId(st, photo.createdBy)} size={24} />
         <span className="muted small grow">
-          {byId(st, photo.createdBy)?.name} · {timeAgo(photo.createdAt)}
+          {byId(st, photo.createdBy)?.name}, {timeAgo(photo.createdAt)}
         </span>
         {photo.foto ? (
           <button className="btn ghost small" onClick={() => baixarFoto(photo.foto).catch((e) => toast(e.message))}>

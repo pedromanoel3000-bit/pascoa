@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { byId, list, remove, save, update, useStore } from '../store.js'
 import { money } from '../utils.js'
-import { Avatar, Empty, Fab, Field, Modal, PageHeader, useMembers } from '../ui.jsx'
+import { Icon } from '../icons.jsx'
+import { Avatar, Empty, Field, Modal, Novo, PageHeader, useMembers } from '../ui.jsx'
 import { toast, vibrate } from '../toast.jsx'
 
 // Lista de desejos: cada pessoa tem a sua. Quem vai dar um presente marca "vou dar este",
@@ -38,21 +39,21 @@ export default function Wishes() {
 
   return (
     <div className="page">
-      <PageHeader kicker="Desejos" title="Lista de *desejos*" />
-      <div className="conv-tabs">
+      <PageHeader title="Desejos">{(mineList || contato) && <Novo onClick={() => setEditing({ owner: person.id })}>{contato ? 'Ideia' : 'Desejo'}</Novo>}</PageHeader>
+      <div className="filtros">
         {members.map((m) => (
-          <button key={m.id} className={'chip' + (m.id === person.id ? ' on' : '')} style={{ '--c': m.color }} onClick={() => setOwner(m.id)}>
-            <Avatar member={m} size={22} /> {m.id === st.me ? 'Minha' : m.name}
+          <button type="button" key={m.id} className={m.id === person.id ? 'on' : ''} aria-pressed={m.id === person.id} onClick={() => setOwner(m.id)}>
+            {m.id === st.me ? 'Minha' : m.name}
           </button>
         ))}
         {abas.map((c) => (
-          <button key={c.id} className={'chip' + (c.id === person.id ? ' on' : '')} onClick={() => setOwner(c.id)}>
-            🎁 {c.name}
+          <button type="button" key={c.id} className={c.id === person.id ? 'on' : ''} aria-pressed={c.id === person.id} onClick={() => setOwner(c.id)}>
+            {c.name}
           </button>
         ))}
         {fora.length > 0 && (
-          <select className="chip wish-outro" value="" onChange={(e) => e.target.value && setOwner(e.target.value)} aria-label="Outro contato">
-            <option value="">+ Contato…</option>
+          <select className="wish-outro" value="" onChange={(e) => e.target.value && setOwner(e.target.value)} aria-label="Outro contato">
+            <option value="">Outro contato</option>
             {fora.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -65,15 +66,15 @@ export default function Wishes() {
       {contato ? (
         <p className="muted small">
           Ideias de presente para {person.name}
-          {person.birthday ? ` (aniversário em ${person.birthday.slice(8)}/${person.birthday.slice(5, 7)})` : ''}. Toque no + para anotar e em “Vou dar este” para ninguém comprar repetido.
+          {person.birthday ? ` (aniversário em ${person.birthday.slice(8)}/${person.birthday.slice(5, 7)})` : ''}.
         </p>
       ) : mineList ? (
-        <p className="muted small">Coloque o que você gostaria de ganhar. Ninguém te conta quem vai dar o quê 🤫</p>
+        <p className="muted small">Coloque o que você gostaria de ganhar. Quem vai dar o quê fica em segredo.</p>
       ) : (
         <p className="muted small">Marque “Vou dar este” para ninguém comprar repetido. {person.name} não vê essa marcação.</p>
       )}
 
-      {open.length === 0 && <Empty icon="🎁" text={contato ? `Nenhuma ideia de presente para ${person.name} ainda. Toque no + para anotar.` : mineList ? 'Sua lista está vazia. Toque no + para adicionar um desejo.' : `${person.name} ainda não colocou desejos.`} />}
+      {open.length === 0 && <Empty icon="🎁" text={contato ? `Nenhuma ideia de presente para ${person.name} ainda. Toque em “Ideia” para anotar.` : mineList ? 'Sua lista está vazia. Toque em “Desejo” para começar.' : `${person.name} ainda não colocou desejos.`} />}
       {open.map((w) => (
         <WishCard key={w.id} wish={w} mineList={mineList} onEdit={() => setEditing(w)} />
       ))}
@@ -85,7 +86,7 @@ export default function Wishes() {
 
       {myGifts.length > 0 && (
         <div className="card">
-          <h3>🎁 Presentes que você vai dar</h3>
+          <h2>Presentes que você vai dar</h2>
           {myGifts.map((w) => (
             <div key={w.id} className="row gift-row">
               <Avatar member={byId(st, w.owner)} size={24} />
@@ -96,7 +97,6 @@ export default function Wishes() {
         </div>
       )}
 
-      {(mineList || contato) && <Fab onClick={() => setEditing({ owner: person.id })} label={contato ? 'Nova ideia de presente' : 'Novo desejo'} />}
       {editing && <WishForm initial={editing} onClose={() => setEditing(null)} />}
     </div>
   )
@@ -110,34 +110,33 @@ function WishCard({ wish, mineList, onEdit }) {
   const reserve = () => {
     vibrate()
     update(wish.id, { reservedBy: st.me })
-    toast('Combinado! Só você sabe 🤫')
+    toast('Combinado! Só você sabe')
   }
   return (
     <div className={'card wish' + (wish.received ? ' received' : '')}>
       <div className="row">
         <button className="grow task-main" onClick={onEdit}>
           <b>
-            {wish.starred && '⭐ '}
-            {wish.title}
+            {wish.title} {wish.starred && <Icon name="festa" size={18} />}
           </b>
           <span className="muted small">
-            {[wish.price ? money(wish.price) : null, wish.notes].filter(Boolean).join(' · ')}
+            {[wish.price ? money(wish.price) : null, wish.notes].filter(Boolean).join(', ')}
           </span>
         </button>
         {host && (
           <a className="btn ghost small" href={wish.link} target="_blank" rel="noreferrer">
-            {host} ↗
+            Ver na loja
           </a>
         )}
       </div>
       {mineList ? (
         !wish.received && (
           <button className="link wish-action" onClick={() => update(wish.id, { received: true })}>
-            Já ganhei ✓
+            Já ganhei
           </button>
         )
       ) : wish.received ? (
-        <span className="muted small">{byId(st, wish.owner)?.type === 'contact' ? 'Presente dado 🎉' : 'Já ganhou 🎉'}</span>
+        <span className="muted small">{byId(st, wish.owner)?.type === 'contact' ? 'Presente dado' : 'Já ganhou'}</span>
       ) : reserver ? (
         <div className="row wish-reserved">
           <Avatar member={reserver} size={22} />
@@ -149,13 +148,13 @@ function WishCard({ wish, mineList, onEdit }) {
           )}
           {wish.reservedBy === st.me && byId(st, wish.owner)?.type === 'contact' && (
             <button className="link" onClick={() => update(wish.id, { received: true })}>
-              já dei ✓
+              já dei
             </button>
           )}
         </div>
       ) : (
         <button className="btn primary small wish-action" onClick={reserve}>
-          🎁 Vou dar este
+          Vou dar este
         </button>
       )}
     </div>
@@ -202,7 +201,7 @@ function WishForm({ initial, onClose }) {
           </Field>
         </div>
         <label className="check">
-          <input type="checkbox" checked={!!w.starred} onChange={set('starred')} /> {contato ? '⭐ Melhor ideia' : '⭐ Quero muito'}
+          <input type="checkbox" checked={!!w.starred} onChange={set('starred')} /> {contato ? 'Melhor ideia' : 'Quero muito'}
         </label>
         {w.received && (
           <label className="check">

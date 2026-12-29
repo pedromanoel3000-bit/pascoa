@@ -8,9 +8,9 @@ export default function Mural() {
   const posts = list(st, 'post').sort((a, b) => b.createdAt - a.createdAt)
   return (
     <div className="page">
-      <PageHeader kicker="Mural" title="Recados da *família*" />
+      <PageHeader title="Mural" />
       <Composer />
-      {posts.length === 0 && <Empty icon="📌" text="O mural está vazio. Escreva um recado ou poste uma foto para a família." />}
+      {posts.length === 0 && <Empty icon="📌" text="Nenhum recado ainda. Escreva o primeiro." />}
       {posts.map((p) => (
         <Post key={p.id} post={p} />
       ))}

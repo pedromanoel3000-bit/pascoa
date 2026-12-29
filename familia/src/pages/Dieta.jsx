@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
 import { byId, getState, list, remove, save, uid, update, useStore } from '../store.js'
 import { addDays, fmtDate, joinPt, parseYmd, today, WEEKDAYS, WEEKDAYS_LONG } from '../utils.js'
-import { Field, Modal, PageHeader, useMembers } from '../ui.jsx'
+import { Field, Modal, useMembers } from '../ui.jsx'
 import { Icon } from '../icons.jsx'
 import { toast, vibrate } from '../toast.jsx'
 import { useAuth } from '../auth.js'
 import * as D from '../dieta.js'
 import { jaNaLista, ModoCozinha, paraCompras } from './Receitas.jsx'
 import Meals from './Meals.jsx'
+import { TopoComida } from './Comida.jsx'
+import { icDaRefeicao } from './Dia.jsx'
 
 // Dieta: aparece no lugar de Refeições para quem tem um plano (ver src/dieta.js). Uma folha só, com uma coluna por pessoa.
 
@@ -16,7 +18,7 @@ export const useDieta = () => {
   return D.planoAtivo(list(st, 'dietaPlano'), st.me)
 }
 
-const ABAS = [['hoje', 'Hoje'], ['semana', 'Semana'], ['compras', 'Compras'], ['receitas', 'Receitas'], ['peso', 'Peso']]
+const ABAS = [['hoje', 'Hoje'], ['semana', 'Semana'], ['receitas', 'Receitas'], ['peso', 'Peso']]
 const semQtd = (t) => t.replace(/\s*\(.*\)\s*$/, '')
 const kg = (x) => x.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const dm = (d) => `${d.slice(8)}/${d.slice(5, 7)}`
@@ -68,7 +70,7 @@ export default function Dieta() {
       <>
         <div className="page dt-voltar">
           <button type="button" className="btn ghost small" onClick={() => setAntigo(false)}>
-            ‹ Voltar para a dieta
+            <Icon name="esquerda" size={18} /> Voltar para a dieta
           </button>
         </div>
         <Meals />
@@ -78,37 +80,20 @@ export default function Dieta() {
 
   const hoje = today()
   const dia = outroDia || hoje
-  const titulos = {
-    hoje: dia === hoje ? 'Dieta de *hoje*' : `Dieta de *${WEEKDAYS_LONG[parseYmd(dia).getDay()]}*`,
-    semana: 'Dieta da *semana*',
-    compras: 'Compras da *dieta*',
-    receitas: 'Receitas da *dieta*',
-    peso: 'Acompanhar o *peso*',
-  }
   return (
     <div className="page dt">
-      <PageHeader title={titulos[aba]}>
-        {aba === 'hoje' && p.pessoas.length > 1 && (
-          <button
-            type="button"
-            className={'chip dt-so-eu' + (soEu ? ' on' : '')}
-            aria-pressed={soEu}
-            onClick={() => {
-              setSoEu(!soEu)
-              guardarSoEu(!soEu)
-            }}
-          >
-            Só eu
-          </button>
-        )}
-      </PageHeader>
-      <Opcoes rotulo="Partes da dieta" opcoes={ABAS} valor={aba} onEscolher={setAba} />
+      <TopoComida aba="meals" />
+      <Filtros rotulo="Partes da dieta" opcoes={ABAS} valor={aba} onEscolher={setAba} />
       {aba === 'hoje' && (
         <Hoje
           p={p}
           dia={dia}
           hoje={hoje}
           soEu={soEu}
+          mudarSoEu={() => {
+            setSoEu(!soEu)
+            guardarSoEu(!soEu)
+          }}
           hora={agora.getHours() + agora.getMinutes() / 60}
           irPara={(d) => setOutroDia(d === hoje ? null : d)}
           onReceita={(r) => {
@@ -119,7 +104,6 @@ export default function Dieta() {
         />
       )}
       {aba === 'semana' && <Semana p={p} />}
-      {aba === 'compras' && <Compras p={p} />}
       {aba === 'receitas' && <Receitas p={p} atual={receita} onEscolher={setReceita} onAntigo={() => setAntigo(true)} />}
       {aba === 'peso' && <Peso p={p} hoje={hoje} />}
     </div>
@@ -127,6 +111,27 @@ export default function Dieta() {
 }
 
 // ---------- peças ----------
+function Filtros({ rotulo, opcoes, valor, onEscolher }) {
+  return (
+    <div className="filtros" role="group" aria-label={rotulo}>
+      {opcoes.map(([v, nome]) => (
+        <button type="button" key={v} className={v === valor ? 'on' : ''} aria-pressed={v === valor} onClick={() => onEscolher(v)}>
+          {nome}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Botão redondo com a letra da pessoa: vazio = falta, cheio = feito. */
+function Marca({ pessoa, membro, ligada, rotulo, onClick }) {
+  return (
+    <button type="button" className={'marca' + (ligada ? ' on' : '')} style={{ '--av': membro?.color || 'var(--primary)' }} aria-pressed={ligada} aria-label={rotulo} onClick={onClick}>
+      {ligada ? <Icon name="check" size={18} stroke={3} /> : pessoa.nome[0].toUpperCase()}
+    </button>
+  )
+}
+
 function Opcoes({ rotulo, opcoes, valor, onEscolher }) {
   return (
     <div className="segmented dt-opcoes" role="group" aria-label={rotulo}>
@@ -149,25 +154,6 @@ function Chave({ ligada, rotulo, onClick }) {
   )
 }
 
-// O prato do dia visto de cima: uma fatia por refeição, do tamanho das calorias dela. O que foi comido sai do prato.
-function Prato({ pessoa, daVez }) {
-  const total = pessoa.total[0]
-  let angulo = 0
-  const ponto = (a) => `${(50 + 38 * Math.sin(a)).toFixed(2)} ${(50 - 38 * Math.cos(a)).toFixed(2)}`
-  const falta = pessoa.fatias.filter((f) => !f.ok).map((f) => minusculo(f.nome))
-  return (
-    <svg viewBox="0 0 100 100" className="dt-prato" role="img" aria-label={falta.length ? `No prato de ${pessoa.nome} ainda tem ${joinPt(falta)}` : `${pessoa.nome} limpou o prato`}>
-      <circle cx="50" cy="50" r="48.5" className="dt-prato-borda" />
-      <circle cx="50" cy="50" r="41" className="dt-prato-fundo" />
-      {pessoa.fatias.map((f) => {
-        const de = angulo
-        angulo += Math.min((f.kcal / total) * 2 * Math.PI, 2 * Math.PI - 0.001)
-        return <path key={f.id} className={'dt-fatia' + (f.ok ? ' comida' : f.id === daVez ? ' vez' : '')} d={`M50 50L${ponto(de)}A38 38 0 ${angulo - de > Math.PI ? 1 : 0} 1 ${ponto(angulo)}Z`} />
-      })}
-    </svg>
-  )
-}
-
 function Quantidade({ nome, q, un }) {
   const numero = typeof q === 'number'
   return (
@@ -180,7 +166,7 @@ function Quantidade({ nome, q, un }) {
 }
 
 // ---------- hoje ----------
-function Hoje({ p, dia, hoje, hora, soEu, irPara, onReceita }) {
+function Hoje({ p, dia, hoje, hora, soEu, mudarSoEu, irPara, onReceita }) {
   const st = useStore()
   const [abertas, setAbertas] = useState({}) // o que a pessoa abriu ou fechou na mão
   const marcas = (d) => Object.fromEntries(p.pessoas.map((x) => [x.chave, byId(st, D.idMarca(p, d, x.chave)) || undefined]))
@@ -208,162 +194,183 @@ function Hoje({ p, dia, hoje, hora, soEu, irPara, onReceita }) {
     save('dietaDia', { ...antes, id, grupo: p.grupo, para: p.para, date: dia, ...campos(antes) })
   }
   const treinos = vis.filter((x) => x.treinos?.[w]).map((x) => `${x.nome}: ${minusculo(x.treinos[w])}.`)
+  const nomeTreino = p.treino?.nome || 'Treino'
 
   return (
     <>
-      <nav className="dt-semana" aria-label="Escolher o dia">
-        <button type="button" className="icon-btn" onClick={() => irPara(addDays(dia, -7))} aria-label="Semana anterior">
-          ‹
-        </button>
-        {dias.map((d, i) => {
-          const feito = ler(d).pessoas.every((x) => !chaves.includes(x.chave) || x.fatias.every((f) => f.ok))
-          return (
-            <button type="button" key={d} className={'hj-dia' + (d === dia ? ' on' : '')} aria-current={d === dia ? 'date' : undefined} aria-label={`${WEEKDAYS_LONG[i]}, ${dm(d)}${feito ? ', tudo comido' : ''}`} onClick={() => irPara(d)}>
-              <b>{Number(d.slice(8))}</b>
-              <small>{d === hoje ? 'hoje' : WEEKDAYS[i]}</small>
-              <i className={feito ? 'tem' : ''} />
-            </button>
-          )
-        })}
-        <button type="button" className="icon-btn" onClick={() => irPara(addDays(dia, 7))} aria-label="Próxima semana">
-          ›
-        </button>
-      </nav>
-      {!dias.includes(hoje) && (
-        <button type="button" className="btn ghost small dt-centro" onClick={() => irPara(hoje)}>
-          Voltar para hoje
-        </button>
+      {dia !== hoje && (
+        <div className="dt-dia">
+          <h2>{fmtDate(dia, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
+          <button type="button" className="link" onClick={() => irPara(hoje)}>
+            Voltar para hoje
+          </button>
+        </div>
       )}
 
-      <section className="card dt-folha" style={{ '--n': vis.length }}>
-        <div className="dt-linha dt-topo">
-          <div>
-            <h2>{WEEKDAYS_LONG[w]}</h2>
-            <p className="muted small">{fmtDate(dia, { day: 'numeric', month: 'long' })}</p>
-          </div>
-          {vis.map((x) => (
-            <span key={x.chave} className="dt-eu" style={cor(st, x)}>
-              <Prato pessoa={x} daVez={daVez} />
-            </span>
-          ))}
-        </div>
-        <div className="dt-linha dt-nomes">
-          <span className="muted small">Falta comer</span>
-          {vis.map((x) => {
-            const falta = x.fatias.some((f) => !f.ok)
-            return (
-              <span key={x.chave} className="dt-eu" style={cor(st, x)}>
-                <b>{x.nome}</b>
-                <small>{falta ? `${D.dez(x.total[0] - x.feito[0])} kcal` : 'Prato limpo'}</small>
-              </span>
-            )
-          })}
-        </div>
-
-        <div className="dt-linha dt-treino">
-          <div>
-            <b>{p.treino?.nome || 'Treino'}</b>
-            {p.treino?.info && <p className="muted small">{p.treino.info}</p>}
-          </div>
-          {vis.map((x) => (
-            <span key={x.chave} className="dt-eu" style={cor(st, x)}>
-              <Chave ligada={x.treina} rotulo={`${p.treino?.nome || 'Treino'}, ${x.nome}`} onClick={() => marcar(x, () => ({ treino: !x.treina }))} />
-            </span>
-          ))}
-          {treinos.length > 0 && <p className="muted small">{treinos.join(' ')}</p>}
-        </div>
-
-        {D0.refeicoes
-          .filter((r) => vis.some((x) => r.valor[x.chave][0] > 0))
-          .map((r) => {
-            const aberta = abertas[dia + r.id] ?? r.id === daVez
-            const panela = D.naPanela(p, r)
-            const comida = vis.every((x) => x.fatias.every((f) => f.id !== r.id || f.ok))
-            return (
-              <section key={r.id} className={'dt-ref' + (aberta ? ' aberta' : comida ? ' comida' : '')}>
-                <div className="dt-linha">
-                  <button type="button" className="dt-abrir" aria-expanded={aberta} onClick={() => setAbertas({ ...abertas, [dia + r.id]: !aberta })}>
-                    <b>{r.nome}</b>
-                    <small>{r.hora}</small>
-                    {r.escolha && !aberta && <span>{r.escolha.opcoes.find(([k]) => k === r.op)[1]}</span>}
-                  </button>
-                  {vis.map((x) => {
-                    const f = x.fatias.find((y) => y.id === r.id)
-                    return (
-                      <span key={x.chave} className="dt-eu" style={cor(st, x)}>
-                        {f && (
-                          <>
-                            <button type="button" className={'dt-ok' + (f.ok ? ' on' : '')} aria-pressed={f.ok} aria-label={`${x.nome} comeu: ${minusculo(r.nome)}`} onClick={() => comeu(x, r)}>
-                              <Icon name="check" size={20} stroke={2.6} />
-                            </button>
-                            <small>{D.dez(f.kcal)} kcal</small>
-                          </>
-                        )}
-                      </span>
-                    )
-                  })}
-                </div>
-                {aberta && (
-                  <div className="dt-corpo">
-                    {r.escolha && <Opcoes rotulo={r.escolha.rotulo} opcoes={r.escolha.opcoes} valor={r.op} onEscolher={(k) => escolher((e) => ({ op: { ...e.op, [r.id]: k } }))} />}
-                    <div className="dt-itens">
-                      {r.itens
-                        .filter((i) => vis.some((x) => i.q[x.chave]))
-                        .map((i) => (
-                          <div key={i.n} className="dt-linha">
-                            <div>
-                              {i.fruta ? (
-                                <select value={D0.fruta} aria-label="Fruta" onChange={(e) => escolher(() => ({ fruta: e.target.value }))}>
-                                  {p.frutas.opcoes.map(([k, nome]) => (
-                                    <option key={k} value={k}>
-                                      {nome}
-                                    </option>
-                                  ))}
-                                </select>
-                              ) : (
-                                i.n
-                              )}
-                              {i.s && <small className="muted">{i.s}</small>}
-                            </div>
-                            {vis.map((x) => (
-                              <span key={x.chave} className={'dt-eu' + (x.fatias.find((f) => f.id === r.id)?.ok ? ' foi' : '')} style={cor(st, x)}>
-                                <Quantidade nome={x.nome} q={i.q[x.chave]} un={i.u} />
-                              </span>
-                            ))}
-                          </div>
+      {D0.refeicoes
+        .filter((r) => vis.some((x) => r.valor[x.chave][0] > 0))
+        .map((r) => {
+          const aberta = abertas[dia + r.id] ?? r.id === daVez
+          const panela = D.naPanela(p, r)
+          const prato = r.escolha?.opcoes.find(([k]) => k === r.op)[1]
+          return (
+            <section key={r.id} className="card ref" style={{ '--n': vis.length }}>
+              <div className="ref-topo">
+                <button type="button" className="ref-abrir" aria-expanded={aberta} onClick={() => setAbertas({ ...abertas, [dia + r.id]: !aberta })}>
+                  <span className="bola" style={{ '--cor': 'var(--comida)' }}>
+                    <Icon name={icDaRefeicao(r.nome)} size={24} />
+                  </span>
+                  <span className="grow">
+                    <small>{prato ? `${r.nome}, ${r.hora}` : r.hora}</small>
+                    <b>{prato || r.nome}</b>
+                  </span>
+                </button>
+                {vis.map((x) => {
+                  const f = x.fatias.find((y) => y.id === r.id)
+                  return f && <Marca key={x.chave} pessoa={x} membro={byId(st, x.membro)} ligada={f.ok} rotulo={`${x.nome} comeu: ${minusculo(r.nome)}`} onClick={() => comeu(x, r)} />
+                })}
+              </div>
+              {aberta && (
+                <div className="ref-corpo">
+                  {r.escolha && (
+                    <Field label="Prato">
+                      <select value={r.op} onChange={(e) => escolher((a) => ({ op: { ...a.op, [r.id]: e.target.value } }))}>
+                        {r.escolha.opcoes.map(([k, nome]) => (
+                          <option key={k} value={k}>
+                            {nome}
+                          </option>
                         ))}
+                      </select>
+                    </Field>
+                  )}
+                  <div className="ref-itens">
+                    <div className="ref-linha ref-nomes" aria-hidden="true">
+                      <span />
+                      {vis.map((x) => (
+                        <span key={x.chave}>{x.nome}</span>
+                      ))}
                     </div>
-                    {panela.length > 0 && (
-                      <p className="dt-panela">
-                        <b>Na panela{paraTodos(p)}:</b> {joinPt(panela)}.
-                      </p>
-                    )}
-                    {r.nota && <p className="muted small">{r.nota}</p>}
-                    {r.escolha?.receitas && p.receitas?.[r.op] && (
-                      <button type="button" className="btn ghost small" onClick={() => onReceita(r.op)}>
-                        Ver a receita
-                      </button>
-                    )}
+                    {r.itens
+                      .filter((i) => vis.some((x) => i.q[x.chave]))
+                      .map((i) => (
+                        <div key={i.n} className="ref-linha">
+                          <span>
+                            {i.fruta ? (
+                              <select value={D0.fruta} aria-label="Fruta" onChange={(e) => escolher(() => ({ fruta: e.target.value }))}>
+                                {p.frutas.opcoes.map(([k, nome]) => (
+                                  <option key={k} value={k}>
+                                    {nome}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              i.n
+                            )}
+                            {i.s && <small className="muted">{i.s}</small>}
+                          </span>
+                          {vis.map((x) => (
+                            <Quantidade key={x.chave} nome={x.nome} q={i.q[x.chave]} un={i.u} />
+                          ))}
+                        </div>
+                      ))}
                   </div>
-                )}
-              </section>
+                  {panela.length > 0 && (
+                    <p className="dt-panela">
+                      <b>Na panela{paraTodos(p)}:</b> {joinPt(panela)}.
+                    </p>
+                  )}
+                  {r.nota && <p className="muted small">{r.nota}</p>}
+                  {r.escolha?.receitas && p.receitas?.[r.op] && (
+                    <button type="button" className="btn ghost" onClick={() => onReceita(r.op)}>
+                      Ver a receita
+                    </button>
+                  )}
+                </div>
+              )}
+            </section>
+          )
+        })}
+
+      <section className="card ref">
+        <div className="ref-topo">
+          <span className="ref-abrir">
+            <span className="bola" style={{ '--cor': 'var(--agenda)' }}>
+              <Icon name="dumbbell" size={24} />
+            </span>
+            <span className="grow">
+              <b>{nomeTreino}</b>
+            </span>
+          </span>
+          {vis.map((x) => (
+            <Marca key={x.chave} pessoa={x} membro={byId(st, x.membro)} ligada={x.treina} rotulo={`${nomeTreino}, ${x.nome}`} onClick={() => marcar(x, () => ({ treino: !x.treina }))} />
+          ))}
+        </div>
+      </section>
+
+      <details className="card dobra">
+        <summary>Outro dia</summary>
+        <nav className="semana-faixa" aria-label="Escolher o dia">
+          {dias.map((d, i) => {
+            const feito = ler(d).pessoas.every((x) => !chaves.includes(x.chave) || x.fatias.every((f) => f.ok))
+            return (
+              <button type="button" key={d} className={d === dia ? 'on' : ''} aria-pressed={d === dia} aria-label={`${WEEKDAYS_LONG[i]}, ${dm(d)}${feito ? ', tudo comido' : ''}`} onClick={() => irPara(d)}>
+                <small>{d === hoje ? 'hoje' : WEEKDAYS[i].toLowerCase()}</small>
+                <b>{Number(d.slice(8))}</b>
+                <i className={feito ? 'tem' : ''} />
+              </button>
             )
           })}
+        </nav>
+        <div className="row">
+          <button type="button" className="btn ghost small" onClick={() => irPara(addDays(dia, -7))}>
+            <Icon name="esquerda" size={16} /> Semana anterior
+          </button>
+          <span className="grow" />
+          <button type="button" className="btn ghost small" onClick={() => irPara(addDays(dia, 7))}>
+            Próxima semana <Icon name="direita" size={16} />
+          </button>
+        </div>
+      </details>
 
-        <div className="dt-total">
+      <details className="card dobra ref" style={{ '--n': vis.length }}>
+        <summary>Calorias e nutrientes</summary>
+        <div className="ref-itens">
+          <div className="ref-linha ref-nomes">
+            <span />
+            {vis.map((x) => (
+              <span key={x.chave}>{x.nome}</span>
+            ))}
+          </div>
+          <div className="ref-linha">
+            <span>Falta comer</span>
+            {vis.map((x) => (
+              <span key={x.chave} className="dt-qtd">
+                <b>{D.dez(Math.max(0, x.total[0] - x.feito[0]))}</b>
+                <small>kcal</small>
+              </span>
+            ))}
+          </div>
           {[['Total do dia', 0, 'kcal'], ['Proteína', 1, 'g'], ['Carboidrato', 2, 'g'], ['Gordura', 3, 'g']].map(([nome, i, un]) => (
-            <div key={nome} className="dt-linha">
+            <div key={nome} className="ref-linha">
               <span>{nome}</span>
               {vis.map((x) => (
-                <span key={x.chave}>
-                  <span className="dt-so">{x.nome}: </span>
-                  {i ? Math.round(x.total[i]) : D.dez(x.total[i])} {un}
+                <span key={x.chave} className="dt-qtd">
+                  <b>{i ? Math.round(x.total[i]) : D.dez(x.total[i])}</b>
+                  <small>{un}</small>
                 </span>
               ))}
             </div>
           ))}
         </div>
-      </section>
+        {(p.treino?.info || treinos.length > 0) && <p className="muted small">{[p.treino?.info, ...treinos].filter(Boolean).join(' ')}</p>}
+      </details>
+
+      {p.pessoas.length > 1 && (
+        <label className="card check linha-chave">
+          <span className="grow">Mostrar só a minha comida</span>
+          <input type="checkbox" role="switch" className="switch" checked={soEu} onChange={mudarSoEu} />
+        </label>
+      )}
     </>
   )
 }
@@ -437,7 +444,7 @@ function Semana({ p }) {
           type="button"
           className="btn ghost small"
           onClick={() => {
-            if (!confirm(`Desligar a dieta${p.pessoas.length > 1 ? ' dos dois' : ''}? A aba volta a ser Refeições. Os pesos e o que foi marcado ficam guardados.`)) return
+            if (!confirm(`Desligar a dieta${p.pessoas.length > 1 ? ' dos dois' : ''}? A aba Comer volta a ser o cardápio. Os pesos e o que foi marcado ficam guardados.`)) return
             remove(p.id)
             toast('Dieta desligada', { label: 'Desfazer', run: () => save('dietaPlano', { ...p, deleted: false }) })
           }}
@@ -450,7 +457,7 @@ function Semana({ p }) {
 }
 
 // ---------- compras: calcula a semana e manda para a lista da família ----------
-function Compras({ p }) {
+export function ComprasDaDieta({ p, onAbrirLista }) {
   const st = useStore()
   const { grupos, receitas } = D.comprasDaSemana(p)
   const naLista = jaNaLista(st)
@@ -466,7 +473,7 @@ function Compras({ p }) {
   const enviar = () => {
     const novos = paraCompras(st, escolhidos.map((i) => i.titulo))
     vibrate()
-    toast(`🛒 ${novos.length} ${novos.length === 1 ? 'item foi' : 'itens foram'} para as compras`, { label: 'Desfazer', run: () => novos.forEach((n) => remove(n.id)) })
+    toast(`${novos.length} ${novos.length === 1 ? 'item foi' : 'itens foram'} para as compras`, { label: 'Desfazer', run: () => novos.forEach((n) => remove(n.id)) })
   }
   const travessas = receitas.map((r) => `Inclui ${r.vezes === 1 ? '1 travessa' : `${r.vezes} travessas`} de ${r.nome.toLowerCase()}${r.sobra ? `, com ${r.sobra === 1 ? '1 pedaço' : `${r.sobra} pedaços`} para congelar` : ''}.`)
   return (
@@ -496,9 +503,9 @@ function Compras({ p }) {
             Enviar {escolhidos.length} para a lista
           </button>
         ) : (
-          <a href="#lists/new" className="btn primary">
+          <button type="button" className="btn primary" onClick={onAbrirLista}>
             Abrir a lista de compras
-          </a>
+          </button>
         )}
       </div>
     </>
@@ -525,7 +532,7 @@ function Receitas({ p, atual, onEscolher, onAntigo }) {
         <Opcoes rotulo="Receita" opcoes={ids.map((k) => [k, p.receitas[k].nome])} valor={id} onEscolher={onEscolher} />
         {valor && (
           <p>
-            {r.porcao}: <b>{D.dez(valor[0])} kcal</b>, {Math.round(valor[1])} g de proteína, {Math.round(valor[2])} g de carboidrato e {Math.round(valor[3])} g de gordura.
+            {r.porcao && `${r.porcao}: `}<b>{D.dez(valor[0])} kcal</b>, {Math.round(valor[1])} g de proteína, {Math.round(valor[2])} g de carboidrato e {Math.round(valor[3])} g de gordura.
           </p>
         )}
         <div className="dt-duas">
@@ -690,7 +697,7 @@ function PesoDe({ p, pessoa, pesagens, hoje }) {
                 <span>{fmtDate(x.date, { day: 'numeric', month: 'long' })}</span>
                 <b>{kg(x.kg)} kg</b>
                 <button type="button" className="icon-btn small" onClick={() => apagar(x)} aria-label={`Apagar o peso de ${dm(x.date)}`}>
-                  ✕
+                  <Icon name="x" size={18} />
                 </button>
               </li>
             ))}

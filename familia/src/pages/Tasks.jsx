@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { byId, getState, list, remove, save, update, useStore } from '../store.js'
-import { comResponsaveis, describeRepeat, finalizeRepeat, fmtDate, joinPt, nextTaskDue, quemGanhaPontos, responsaveis, today } from '../utils.js'
-import { Avatar, Empty, Fab, Field, MemberPicker, Modal, PageHeader, PerguntaApagar, Segmented, useMembers, useNewIntent } from '../ui.jsx'
+import { addDays, comResponsaveis, describeRepeat, finalizeRepeat, fmtDate, joinPt, nextTaskDue, quemGanhaPontos, responsaveis, today } from '../utils.js'
+import { Avatar, Empty, Field, MemberPicker, Modal, PageHeader, PerguntaApagar, Segmented, useMembers, useNewIntent } from '../ui.jsx'
 import { Swipe, toast, vibrate } from '../toast.jsx'
+import { Icon } from '../icons.jsx'
+import { pegarRascunho } from '../contexto.js'
 import RepeatField from './Repeat.jsx'
 import { CampoProjeto } from './Projetos.jsx'
 
@@ -55,7 +57,7 @@ function ApagarTarefa({ task, onClose }) {
   return (
     <PerguntaApagar
       titulo="Apagar tarefa que se repete"
-      texto={`“${task.title}” · ${describeRepeat(task)}`}
+      texto={`“${task.title}”, ${describeRepeat(task)}`}
       opcoes={[
         {
           rotulo: 'Só esta vez',
@@ -85,7 +87,7 @@ export default function Tasks() {
   const members = useMembers()
   const [filter, setFilter] = useState('all')
   const [editing, setEditing] = useState(null)
-  useNewIntent(() => setEditing({}))
+  useNewIntent(() => setEditing(pegarRascunho()))
   // #tasks/<id>: abre aquela tarefa (vindo da busca, do Radar ou de um link).
   useEffect(() => {
     const abrirDoEndereco = () => {
@@ -114,55 +116,52 @@ export default function Tasks() {
   const score = members
     .map((m) => ({ m, n: feitas.filter((t) => quemGanhaPontos(t).includes(m.id)).reduce((s, t) => s + (Number(t.points) || 1), 0) }))
     .sort((a, b) => b.n - a.n)
-  const total = score.reduce((soma, x) => soma + x.n, 0)
   const maior = Math.max(1, ...score.map((x) => x.n))
-  const feitasSemana = feitas.length
 
   return (
     <div className="page">
-      <PageHeader kicker="Tarefas" title="Como a gente *divide*" />
+      <PageHeader title="Tarefas" />
+      <Segmented options={[['all', 'De todos'], ['mine', 'Minhas']]} value={filter} onChange={setFilter} />
 
-      <section className="pontos" aria-label="Pontos da semana">
-        <div className="pontos-topo">
-          <span className="grow">
-            <small>Pontos da semana</small>
-            <b>
-              {total} <em className="destaque">{total === 1 ? 'ponto' : 'pontos'}</em>
-            </b>
-          </span>
-          <small className="pontos-feitas">
-            {feitasSemana} {feitasSemana === 1 ? 'tarefa feita' : 'tarefas feitas'}
-            <br />
-            nos últimos 7 dias
-          </small>
-        </div>
+      {open.length === 0 && <Empty icon="✅" text="Nenhuma tarefa para fazer. Toque no + para anotar." />}
+      {open.length > 0 && (
+        <section className="card lista">
+          {open.map((t) => (
+            <TaskRow key={t.id} task={t} onOpen={() => setEditing(t)} />
+          ))}
+        </section>
+      )}
+
+      <section className="card pontos" aria-label="Pontos da semana">
+        <h2>Pontos da semana</h2>
         {score.map(({ m, n }) => (
           <div key={m.id} className="score-item">
-            <Avatar member={m} size={28} />
+            <Avatar member={m} size={32} />
             <span className="pontos-nome">{m.name}</span>
             <span className="pontos-barra">
-              <i style={{ width: `${(n / maior) * 100}%` }} />
+              <i style={{ width: `${(n / maior) * 100}%`, '--av': m.color }} />
             </span>
             <b>{n}</b>
           </div>
         ))}
       </section>
 
-      <Segmented options={[['all', 'Todas'], ['mine', 'Minhas']]} value={filter} onChange={setFilter} />
-
-      {open.length === 0 && <Empty icon="✅" text="Nenhuma tarefa pendente." />}
-      {open.map((t) => (
-        <TaskRow key={t.id} task={t} onOpen={() => setEditing(t)} />
-      ))}
-      {done.length > 0 && <h3 className="section-title">Concluídas</h3>}
-      {done.map((t) => (
-        <TaskRow key={t.id} task={t} onOpen={() => setEditing(t)} />
-      ))}
-      <Fab onClick={() => setEditing({})} label="Nova tarefa" />
+      {done.length > 0 && (
+        <details className="card dobra">
+          <summary>Concluídas</summary>
+          <div className="lista">
+            {done.map((t) => (
+              <TaskRow key={t.id} task={t} onOpen={() => setEditing(t)} />
+            ))}
+          </div>
+        </details>
+      )}
       {editing && <TaskForm initial={editing} onClose={() => setEditing(null)} />}
     </div>
   )
 }
+
+const quando = (d) => (d === today() ? 'hoje' : d === addDays(today(), 1) ? 'amanhã' : fmtDate(d, { day: 'numeric', month: 'short' }))
 
 function TaskRow({ task, onOpen }) {
   const st = useStore()
@@ -175,8 +174,8 @@ function TaskRow({ task, onOpen }) {
       vibrate()
       // Quem marcou não é responsável: avisa para quem foram os pontos.
       const donos = responsaveis(task)
-      const pontos = donos.length && !donos.includes(st.me) ? ` ⭐ ${Number(task.points) || 1} para ${joinPt(donos.map((id) => byId(st, id)?.name).filter(Boolean))}` : ''
-      toast(`“${task.title}” concluída 🎉${pontos}${nextDue === null ? ' Era a última vez da repetição.' : ''}`)
+      const pontos = donos.length && !donos.includes(st.me) ? `. ${Number(task.points) === 1 || !task.points ? '1 ponto' : `${task.points} pontos`} para ${joinPt(donos.map((id) => byId(st, id)?.name).filter(Boolean))}` : ''
+      toast(`“${task.title}” concluída${pontos}${nextDue === null ? '. Era a última vez da repetição.' : ''}`)
     }
   }
   const [perguntando, setPerguntando] = useState(false)
@@ -189,23 +188,31 @@ function TaskRow({ task, onOpen }) {
   return (
     <>
       <Swipe className="task-swipe" onRight={toggle} onLeft={del} rightLabel={task.done ? 'Reabrir' : 'Concluir'}>
-        <div className={'card task-row' + (task.done ? ' done' : '')}>
+        <div className={'task-row' + (task.done ? ' done' : '')}>
           <input type="checkbox" checked={!!task.done} onChange={toggle} aria-label={task.title} />
           <button className="grow task-main" onClick={onOpen}>
             <b>{task.title}</b>
-            <span className={'small ' + (late ? 'late' : 'muted')}>
+            <span className="task-info">
+              {task.due && <span className={late ? 'late' : ''}>{late ? `Venceu ${quando(task.due)}` : quando(task.due)}</span>}
+              {task.repeat && task.repeat !== 'none' && (
+                <span>
+                  <Icon name="repetir" size={14} /> {describeRepeat(task)}
+                </span>
+              )}
+              {next && <span>Depois: {next.name}</span>}
+              {task.points > 1 && <span>{task.points} pontos</span>}
               {projeto && (
-              <span
-                className="tag-projeto"
-                role="link"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  location.hash = '#projetos/' + projeto.id
-                }}
-              >
-                {projeto.emoji || '🎯'} {projeto.title}
-              </span>
-            )} {task.due && `📅 ${fmtDate(task.due)}`} {task.repeat && task.repeat !== 'none' && `🔁 ${describeRepeat(task)}`} {task.points > 1 && `⭐ ${task.points}`} {next && `🔄 depois: ${next.name}`}
+                <span
+                  className="tag-projeto"
+                  role="link"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    location.hash = '#projetos/' + projeto.id
+                  }}
+                >
+                  {projeto.title}
+                </span>
+              )}
             </span>
           </button>
           <Responsaveis ids={responsaveis(task)} size={30} />
@@ -321,7 +328,7 @@ function RotationPreview({ rotation }) {
   const st = useStore()
   return (
     <p className="muted small rotation">
-      Ordem: {rotation.map((id) => byId(st, id)?.name).filter(Boolean).join(' → ')} → de novo
+      Ordem: {rotation.map((id) => byId(st, id)?.name).filter(Boolean).join(', ')} e volta ao começo
     </p>
   )
 }

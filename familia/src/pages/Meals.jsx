@@ -1,21 +1,23 @@
 import { useState } from 'react'
 import { byId, list, remove, save, update, useStore } from '../store.js'
-import { addDays, eventsOn, fmtDate, parseYmd, today } from '../utils.js'
-import { Avatar, Empty, Field, MemberPicker, Modal, PageHeader, Segmented } from '../ui.jsx'
+import { addDays, eventsOn, fmtDate, today } from '../utils.js'
+import { Avatar, Empty, Field, MemberPicker, Modal } from '../ui.jsx'
+import { Icon } from '../icons.jsx'
+import { TopoComida } from './Comida.jsx'
+import { icDaRefeicao } from './Dia.jsx'
 import { toast, vibrate } from '../toast.jsx'
 import { juntarIngredientes, REFEICOES, splitIng, sugerirSemana, usoDasReceitas } from '../refeicoes.js'
 import { FormReceita, ImportarReceita, jaNaLista, metaDaReceita, paraCompras, VerReceita } from './Receitas.jsx'
 
 export const SLOTS = REFEICOES
 
-const weekStart = (d) => addDays(d, -((parseYmd(d).getDay() + 6) % 7)) // segunda-feira
 const fold = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 const dm = (d) => `${d.slice(8)}/${d.slice(5, 7)}`
 
 export default function Meals() {
   const st = useStore()
   const [aba, setAba] = useState('cardapio')
-  const [start, setStart] = useState(() => weekStart(today()))
+  const [start, setStart] = useState(today) // o cardápio começa sempre em hoje
   const [refeicao, setRefeicao] = useState(null) // refeição em edição
   const [receita, setReceita] = useState(null) // { ver } | { editar } | { importar: true }
   const [compras, setCompras] = useState(false)
@@ -41,87 +43,99 @@ export default function Meals() {
     const eventos = list(st, 'event')
     const futuros = days.filter((d) => d >= hoje)
     const plano = sugerirSemana({ dias: futuros.length ? futuros : days, receitas: recipes, refeicoes: meals, hoje, diasCheios: days.filter((d) => eventsOn(eventos, people, d).filter((e) => !e.birthday).length >= 3) })
-    if (!plano.length) return toast('Nada para sugerir: a semana já está preenchida ou faltam receitas diferentes.')
+    if (!plano.length) return toast('Nada para sugerir: estes dias já estão preenchidos ou faltam receitas diferentes.')
     const criadas = plano.map((p) => save('meal', { date: p.date, slot: p.slot, title: p.receita.title, ingredients: p.receita.ingredients || '', recipeId: p.receita.id, porcoes: p.receita.porcoes || '', sugerida: true }))
     vibrate()
-    toast(`✨ ${criadas.length} ${criadas.length === 1 ? 'refeição sugerida' : 'refeições sugeridas'}`, desfazerCriadas(criadas))
+    toast(`${criadas.length} ${criadas.length === 1 ? 'refeição sugerida' : 'refeições sugeridas'}`, desfazerCriadas(criadas))
   }
   const copiarAnterior = () => {
     const antes = meals.filter((m) => m.date >= addDays(start, -7) && m.date < start)
     const criadas = antes.filter((m) => !find(addDays(m.date, 7), m.slot)).map(({ id, createdAt, updatedAt, createdBy, feito, ...m }) => save('meal', { ...m, date: addDays(m.date, 7) }))
-    toast(criadas.length ? `📋 ${criadas.length} ${criadas.length === 1 ? 'refeição copiada' : 'refeições copiadas'} da semana anterior` : 'Nada para copiar da semana anterior.', criadas.length ? desfazerCriadas(criadas) : undefined)
+    toast(criadas.length ? `${criadas.length} ${criadas.length === 1 ? 'refeição copiada' : 'refeições copiadas'} dos 7 dias anteriores` : 'Nada para copiar dos 7 dias anteriores.', criadas.length ? desfazerCriadas(criadas) : undefined)
   }
   const limpar = () => {
-    if (!daSemana.length || !confirm(`Apagar as ${daSemana.length} refeições desta semana?`)) return
+    if (!daSemana.length || !confirm(`Apagar as ${daSemana.length} refeições destes 7 dias?`)) return
     const antes = [...daSemana]
     antes.forEach((m) => remove(m.id))
-    toast('Semana limpa', { label: 'Desfazer', run: () => antes.forEach((m) => save('meal', { ...m, deleted: false })) })
+    toast('Refeições apagadas', { label: 'Desfazer', run: () => antes.forEach((m) => save('meal', { ...m, deleted: false })) })
   }
 
   return (
     <div className="page">
-      <PageHeader kicker="Refeições" title="O que tem para *comer*">
-        <Segmented options={[['cardapio', 'Cardápio'], ['receitas', `Receitas${recipes.length ? ' · ' + recipes.length : ''}`]]} value={aba} onChange={setAba} />
-      </PageHeader>
+      <TopoComida aba="meals" />
+      <div className="filtros" role="group" aria-label="Partes do cardápio">
+        {[['cardapio', 'Cardápio'], ['receitas', 'Receitas']].map(([k, nome]) => (
+          <button type="button" key={k} className={k === aba ? 'on' : ''} aria-pressed={k === aba} onClick={() => setAba(k)}>
+            {nome}
+          </button>
+        ))}
+      </div>
 
       {aba === 'cardapio' ? (
         <>
-          <div className="cal-nav">
-            <button className="icon-btn" onClick={() => setStart(addDays(start, -7))} aria-label="Semana anterior">
-              ‹
+          {start !== hoje && (
+            <button type="button" className="link centro" onClick={() => setStart(hoje)}>
+              Voltar para hoje
             </button>
-            <h2>
-              {fmtDate(days[0], { day: 'numeric', month: 'short' })} – {fmtDate(days[6], { day: 'numeric', month: 'short' })}
-            </h2>
-            <button className="icon-btn" onClick={() => setStart(addDays(start, 7))} aria-label="Próxima semana">
-              ›
+          )}
+          {days.map((d) => (
+            <section key={d} className="card meal-day">
+              <h2>{d === hoje ? 'Hoje' : fmtDate(d, { weekday: 'long', day: 'numeric' }).replace(',', '')}</h2>
+              {SLOTS.map((slot) => {
+                const m = find(d, slot)
+                const r = m?.recipeId && byId(st, m.recipeId)
+                return (
+                  <div key={slot} className={'meal-slot' + (m ? '' : ' vazia') + (m?.feito ? ' feito' : '')}>
+                    <button type="button" className="ref-abrir" onClick={() => setRefeicao(m || { date: d, slot })} aria-label={`${slot} de ${fmtDate(d, { weekday: 'long' })}: ${m ? m.title : 'escolher'}`}>
+                      <span className="bola" style={{ '--cor': 'var(--comida)' }}>
+                        <Icon name={m?.feito ? 'check' : icDaRefeicao(slot)} size={20} />
+                      </span>
+                      {m ? (
+                        <span className="grow">
+                          <small>{slot}</small>
+                          <b>{m.title}</b>
+                        </span>
+                      ) : (
+                        <span className="grow">{slot}</span>
+                      )}
+                      {m?.cozinha && byId(st, m.cozinha) && <Avatar member={byId(st, m.cozinha)} size={28} />}
+                      {!m && <Icon name="plus" size={20} />}
+                    </button>
+                    {r && !r.deleted && (
+                      <button type="button" className="icon-btn" onClick={() => setReceita({ ver: r })} aria-label={`Ver a receita de ${r.title}`}>
+                        <Icon name="livro" size={22} />
+                      </button>
+                    )}
+                  </div>
+                )
+              })}
+            </section>
+          ))}
+          <div className="row">
+            <button type="button" className="btn ghost small" onClick={() => setStart(addDays(start, -7))}>
+              <Icon name="esquerda" size={16} /> 7 dias antes
+            </button>
+            <span className="grow" />
+            <button type="button" className="btn ghost small" onClick={() => setStart(addDays(start, 7))}>
+              7 dias depois <Icon name="direita" size={16} />
             </button>
           </div>
-          <div className="meal-acoes">
-            <button type="button" className="chip" onClick={sugerir}>
-              ✨ Sugerir a semana
+          <section className="card acoes">
+            <button type="button" onClick={() => (daSemana.some((m) => splitIng(m.ingredients).length) ? setCompras(true) : toast('Nenhum ingrediente nestes 7 dias.'))}>
+              <Icon name="list" /> Fazer a lista de compras
             </button>
-            <button type="button" className="chip" onClick={() => (daSemana.some((m) => splitIng(m.ingredients).length) ? setCompras(true) : toast('Nenhum ingrediente nas refeições desta semana.'))}>
-              🛒 Lista de compras
+            <button type="button" onClick={sugerir}>
+              <Icon name="spark" /> Sugerir refeições
             </button>
-            <button type="button" className="chip" onClick={copiarAnterior}>
-              📋 Copiar semana anterior
+            <button type="button" onClick={copiarAnterior}>
+              <Icon name="copiar" /> Copiar os 7 dias anteriores
             </button>
             {daSemana.length > 0 && (
-              <button type="button" className="chip" onClick={limpar}>
-                Limpar
+              <button type="button" onClick={limpar}>
+                <Icon name="trash" /> Limpar estes 7 dias
               </button>
             )}
-          </div>
-          <div className="meal-week">
-            {days.map((d) => (
-              <div key={d} className={'card meal-day' + (d === hoje ? ' today' : '')}>
-                <h3>
-                  {fmtDate(d, { weekday: 'long', day: 'numeric' })}
-                  {d === hoje && <small className="meal-hoje">hoje</small>}
-                </h3>
-                {SLOTS.map((slot) => {
-                  const m = find(d, slot)
-                  const r = m?.recipeId && byId(st, m.recipeId)
-                  return (
-                    <div key={slot} className={'meal-slot' + (m ? ' filled' : '') + (m?.feito ? ' feito' : '')}>
-                      <button type="button" className="meal-slot-main" onClick={() => setRefeicao(m || { date: d, slot })} aria-label={`${slot} de ${fmtDate(d, { weekday: 'long' })}: ${m ? m.title : 'vazio'}`}>
-                        <small>{slot}</small>
-                        <span className="grow">{m ? m.title : '+'}</span>
-                        {m?.feito && <i aria-label="feito">✓</i>}
-                        {m?.cozinha && byId(st, m.cozinha) && <Avatar member={byId(st, m.cozinha)} size={20} />}
-                      </button>
-                      {r && !r.deleted && (
-                        <button type="button" className="meal-ver" onClick={() => setReceita({ ver: r })} aria-label={`Ver a receita de ${r.title}`}>
-                          📖
-                        </button>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            ))}
-          </div>
+          </section>
         </>
       ) : (
         <LivroDeReceitas recipes={recipes} meals={meals} onVer={(r) => setReceita({ ver: r })} onNova={() => setReceita({ editar: {} })} onImportar={() => setReceita({ importar: true })} />
@@ -142,7 +156,7 @@ function LivroDeReceitas({ recipes, meals, onVer, onNova, onImportar }) {
   const [filtro, setFiltro] = useState('todas')
   const uso = usoDasReceitas(meals, today())
   const categorias = [...new Set(recipes.map((r) => r.categoria).filter(Boolean))]
-  const filtros = [['todas', 'Todas'], ...(recipes.some((r) => r.favorita) ? [['favoritas', '⭐ Favoritas']] : []), ...(recipes.some((r) => r.rapida) ? [['rapidas', '⚡ Rápidas']] : []), ...(recipes.length > 3 ? [['esquecidas', '🕰 Faz tempo']] : []), ...categorias.map((c) => [c, c])]
+  const filtros = [['todas', 'Todas'], ...(recipes.some((r) => r.favorita) ? [['favoritas', 'Favoritas']] : []), ...(recipes.some((r) => r.rapida) ? [['rapidas', 'Rápidas']] : []), ...(recipes.length > 3 ? [['esquecidas', 'Faz tempo']] : []), ...categorias.map((c) => [c, c])]
   let lista = recipes.filter((r) => !q || fold(`${r.title} ${r.ingredients}`).includes(fold(q)))
   if (filtro === 'favoritas') lista = lista.filter((r) => r.favorita)
   else if (filtro === 'rapidas') lista = lista.filter((r) => r.rapida)
@@ -153,10 +167,10 @@ function LivroDeReceitas({ recipes, meals, onVer, onNova, onImportar }) {
     <>
       <div className="row">
         <button type="button" className="btn primary" onClick={onNova}>
-          + Receita
+          <Icon name="plus" size={20} stroke={2.6} /> Receita
         </button>
         <button type="button" className="btn" onClick={onImportar}>
-          🔗 Importar
+          Importar
         </button>
       </div>
       {recipes.length === 0 ? (
@@ -165,9 +179,9 @@ function LivroDeReceitas({ recipes, meals, onVer, onNova, onImportar }) {
         <>
           <input className="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome ou ingrediente…" />
           {filtros.length > 1 && (
-            <div className="conv-tabs">
+            <div className="filtros">
               {filtros.map(([k, nome]) => (
-                <button type="button" key={k} className={'chip' + (filtro === k ? ' on' : '')} onClick={() => setFiltro(k)}>
+                <button type="button" key={k} className={filtro === k ? 'on' : ''} aria-pressed={filtro === k} onClick={() => setFiltro(k)}>
                   {nome}
                 </button>
               ))}
@@ -178,10 +192,10 @@ function LivroDeReceitas({ recipes, meals, onVer, onNova, onImportar }) {
             {lista.map((r) => (
               <button type="button" key={r.id} className="card rec-item" onClick={() => onVer(r)}>
                 <b>
-                  {r.favorita && '⭐ '}
                   {r.title}
+                  {r.favorita && <Icon name="festa" size={18} />}
                 </b>
-                <span className="muted small">{[r.categoria, metaDaReceita(r), r.rapida ? '⚡' : null].filter(Boolean).join(' · ') || `${splitIng(r.ingredients).length} ingredientes`}</span>
+                <span className="muted small">{[r.categoria, metaDaReceita(r), r.rapida ? 'rápida' : null].filter(Boolean).join(', ') || `${splitIng(r.ingredients).length} ingredientes`}</span>
                 <span className="muted small">{uso[r.id] ? `No cardápio ${uso[r.id].vezes}×, última em ${dm(uso[r.id].ultima)}` : 'Ainda não entrou no cardápio'}</span>
               </button>
             ))}
@@ -222,7 +236,7 @@ function FormRefeicao({ initial, recipes, onClose, onVerReceita }) {
   const ings = splitIng(m.ingredients)
 
   return (
-    <Modal title={`${m.slot} · ${fmtDate(m.date)}`} onClose={onClose}>
+    <Modal title={`${m.slot}, ${fmtDate(m.date, { weekday: 'long', day: 'numeric' }).replace(',', '')}`} onClose={onClose}>
       <form className="form" onSubmit={submit}>
         <Field label="Prato">
           <input
@@ -240,14 +254,14 @@ function FormRefeicao({ initial, recipes, onClose, onVerReceita }) {
           <div className="meal-sug">
             {sugestoes.map((x) => (
               <button type="button" key={x.id} className="chip" onClick={() => usar(x)}>
-                📖 {x.title}
+                {x.title}
               </button>
             ))}
           </div>
         )}
         {r && !r.deleted && (
           <button type="button" className="meal-receita" onClick={() => onVerReceita(r)}>
-            📖 Receita: <b>{r.title}</b> <span className="muted">· {metaDaReceita(r) || 'abrir'} ›</span>
+            <Icon name="livro" size={20} /> <b className="grow">Ver a receita</b> <span className="muted">{metaDaReceita(r)}</span>
           </button>
         )}
         <div className="row2">
@@ -308,10 +322,10 @@ function FormRefeicao({ initial, recipes, onClose, onVerReceita }) {
               onClick={() => {
                 const fator = r?.porcoes && parseInt(m.porcoes) ? parseInt(m.porcoes) / Number(r.porcoes) : 1
                 const novos = paraCompras(st, juntarIngredientes([{ ingredientes: ings, fator }]).map((x) => x.titulo))
-                toast(novos.length ? `🛒 ${novos.length} ${novos.length === 1 ? 'item foi' : 'itens foram'} para as compras` : 'Tudo já estava na lista')
+                toast(novos.length ? `${novos.length} ${novos.length === 1 ? 'item foi' : 'itens foram'} para as compras` : 'Tudo já estava na lista')
               }}
             >
-              🛒 Para a lista
+              Pôr nas compras
             </button>
           )}
           <span className="grow" />
@@ -342,7 +356,7 @@ function ComprasDaSemana({ refeicoes, onClose }) {
     setFora(n)
   }
   return (
-    <Modal title="Compras da semana" onClose={onClose}>
+    <Modal title="Compras dos 7 dias" onClose={onClose}>
       <div className="form">
         <p className="muted small">Juntei os ingredientes das refeições que ainda não foram feitas e somei os repetidos. Desmarque o que você já tem em casa.</p>
         <ul className="rec-ings">
@@ -354,7 +368,7 @@ function ComprasDaSemana({ refeicoes, onClose }) {
                   <input type="checkbox" disabled={ja} checked={!ja && !fora.has(i.nome)} onChange={() => alternar(i.nome)} />
                   <span className="grow">
                     {i.nome}
-                    {i.qtd && <b> · {i.qtd}</b>}
+                    {i.qtd && <b>, {i.qtd}</b>}
                     <small className="muted rec-de">{i.de.join(', ')}</small>
                   </span>
                   {ja && <small className="muted">na lista</small>}
@@ -372,7 +386,7 @@ function ComprasDaSemana({ refeicoes, onClose }) {
             onClick={() => {
               const novos = paraCompras(st, escolhidos.map((i) => i.titulo))
               vibrate()
-              toast(`🛒 ${novos.length} ${novos.length === 1 ? 'item foi' : 'itens foram'} para as compras`, { label: 'Desfazer', run: () => novos.forEach((n) => remove(n.id)) })
+              toast(`${novos.length} ${novos.length === 1 ? 'item foi' : 'itens foram'} para as compras`, { label: 'Desfazer', run: () => novos.forEach((n) => remove(n.id)) })
               onClose()
             }}
           >

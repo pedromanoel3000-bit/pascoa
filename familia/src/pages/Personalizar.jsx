@@ -2,8 +2,7 @@ import { byId, save, useStore } from '../store.js'
 import { Modal } from '../ui.jsx'
 import { Icon } from '../icons.jsx'
 import { vibrate } from '../toast.jsx'
-import { useDieta } from './Dieta.jsx'
-import { atalhosDe, lerInicio, MAX_ATALHOS, mover, SECOES } from '../inicio.js'
+import { ATALHOS, lerInicio, MAX_ATALHOS, mover, SECOES } from '../inicio.js'
 
 export const idInicio = (me) => 'inicio-' + me
 
@@ -12,10 +11,9 @@ export default function Personalizar({ onClose }) {
   const st = useStore()
   const id = idInicio(st.me)
   const pref = lerInicio(byId(st, id))
-  const ATALHOS = atalhosDe(useDieta())
   const gravar = (novo) => {
     vibrate()
-    save('inicioPref', { id, ...pref, ...novo })
+    save('inicioPref', { id, ...pref, ...novo, v: pref.v })
   }
   const fora = Object.keys(ATALHOS).filter((a) => !pref.atalhos.includes(a))
   const cheio = pref.atalhos.length >= MAX_ATALHOS
@@ -23,7 +21,31 @@ export default function Personalizar({ onClose }) {
   return (
     <Modal title="Personalizar o Início" onClose={onClose}>
       <div className="pers">
-        <h3>Atalhos rápidos</h3>
+                <p className="muted small">A casa, o dia de hoje e os quatro blocos ficam sempre. Ligue aqui o que quiser ver embaixo deles.</p>
+        <div className="pers-lista">
+          {pref.secoes.map((s, i) => {
+            const [nome, desc] = SECOES[s]
+            const visivel = !pref.ocultas.includes(s)
+            return (
+              <div key={s} className={'pers-linha' + (visivel ? '' : ' off')}>
+                <div className="grow">
+                  <b>{nome}</b>
+                  <small className="muted">{desc}</small>
+                </div>
+                <button type="button" className="icon-btn" disabled={i === 0} onClick={() => gravar({ secoes: mover(pref.secoes, i, -1) })} aria-label={`Subir bloco ${nome}`}>
+                  <Icon name="cima" size={18} />
+                </button>
+                <button type="button" className="icon-btn" disabled={i === pref.secoes.length - 1} onClick={() => gravar({ secoes: mover(pref.secoes, i, 1) })} aria-label={`Descer bloco ${nome}`}>
+                  <Icon name="baixo" size={18} />
+                </button>
+                <input type="checkbox" role="switch" className="switch" checked={visivel} onChange={() => gravar({ ocultas: visivel ? [...pref.ocultas, s] : pref.ocultas.filter((x) => x !== s) })} aria-label={`Mostrar ${nome}`} />
+              </div>
+            )
+          })}
+        </div>
+        {!pref.ocultas.includes('atalhos') && (
+          <>
+        <h3 className="pers-sep">Atalhos rápidos</h3>
         <p className="muted small">
           Toque em um atalho de baixo para colocar. Use as setas para mudar a ordem e o × para tirar. Até {MAX_ATALHOS}.
         </p>
@@ -38,13 +60,13 @@ export default function Personalizar({ onClose }) {
                 </span>
                 <b className="grow">{nome}</b>
                 <button type="button" className="icon-btn" disabled={i === 0} onClick={() => gravar({ atalhos: mover(pref.atalhos, i, -1) })} aria-label={`Subir ${nome}`}>
-                  ↑
+                  <Icon name="cima" size={18} />
                 </button>
                 <button type="button" className="icon-btn" disabled={i === pref.atalhos.length - 1} onClick={() => gravar({ atalhos: mover(pref.atalhos, i, 1) })} aria-label={`Descer ${nome}`}>
-                  ↓
+                  <Icon name="baixo" size={18} />
                 </button>
                 <button type="button" className="icon-btn" onClick={() => gravar({ atalhos: pref.atalhos.filter((x) => x !== a) })} aria-label={`Tirar ${nome}`}>
-                  ×
+                  <Icon name="x" size={18} />
                 </button>
               </div>
             )
@@ -72,30 +94,8 @@ export default function Personalizar({ onClose }) {
             </div>
           )
         })}
-
-        <h3 className="pers-sep">Blocos da página</h3>
-        <p className="muted small">Desligue o que não usa e mude a ordem com as setas.</p>
-        <div className="pers-lista">
-          {pref.secoes.map((s, i) => {
-            const [nome, desc] = SECOES[s]
-            const visivel = !pref.ocultas.includes(s)
-            return (
-              <div key={s} className={'pers-linha' + (visivel ? '' : ' off')}>
-                <div className="grow">
-                  <b>{nome}</b>
-                  <small className="muted">{desc}</small>
-                </div>
-                <button type="button" className="icon-btn" disabled={i === 0} onClick={() => gravar({ secoes: mover(pref.secoes, i, -1) })} aria-label={`Subir bloco ${nome}`}>
-                  ↑
-                </button>
-                <button type="button" className="icon-btn" disabled={i === pref.secoes.length - 1} onClick={() => gravar({ secoes: mover(pref.secoes, i, 1) })} aria-label={`Descer bloco ${nome}`}>
-                  ↓
-                </button>
-                <input type="checkbox" role="switch" className="switch" checked={visivel} onChange={() => gravar({ ocultas: visivel ? [...pref.ocultas, s] : pref.ocultas.filter((x) => x !== s) })} aria-label={`Mostrar ${nome}`} />
-              </div>
-            )
-          })}
-        </div>
+          </>
+        )}
         <div className="row">
           <button type="button" className="btn ghost" onClick={() => gravar({ atalhos: null, secoes: null, ocultas: null })}>
             Voltar ao padrão
