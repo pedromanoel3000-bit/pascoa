@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { byId, remove, save, update, useStore } from '../store.js'
 import { addDays, comResponsaveis, today } from '../utils.js'
+import { Icon, Simbolo } from '../icons.jsx'
 import { Empty, PageHeader, useMembers } from '../ui.jsx'
 import { toast, vibrate } from '../toast.jsx'
 import { radar, TIPOS } from '../radar.js'
@@ -79,12 +80,12 @@ function useRadar() {
     if (acao.tipo === 'concluir') {
       const tarefa = byId(st, acao.id)
       toggleTask(tarefa, st.me)
-      toast(`“${tarefa.title}” concluída 🎉`)
+      toast(`“${tarefa.title}” concluída`)
     }
     if (acao.tipo === 'adicionarCompras') {
       const novos = addItems(st, acao.listId, acao.titulos)
       dispensar(a, false)
-      toast(`${novos.length} ${novos.length === 1 ? 'item foi' : 'itens foram'} para a lista 🛒`, { label: 'Desfazer', run: () => (novos.forEach((i) => remove(i.id)), gravar(antes)) })
+      toast(`${novos.length} ${novos.length === 1 ? 'item foi' : 'itens foram'} para a lista`, { label: 'Desfazer', run: () => (novos.forEach((i) => remove(i.id)), gravar(antes)) })
     }
   }
   return { achados, escondidos, estado, dispensar, adiar, trazer, alternarTipo, agir }
@@ -94,7 +95,7 @@ function Aviso({ a, r, menor }) {
   return (
     <div className={'radar-aviso' + (menor ? ' menor' : '') + (a.bom ? ' bom' : '')}>
       <span className="radar-ic" aria-hidden="true">
-        {a.icone}
+        <Simbolo e={a.icone} size={22} />
       </span>
       <div className="grow">
         <b>{a.titulo}</b>
@@ -113,7 +114,7 @@ function Aviso({ a, r, menor }) {
         </div>
       </div>
       <button type="button" className="radar-x" aria-label={`Dispensar: ${a.titulo}`} onClick={() => r.dispensar(a)}>
-        ×
+        <Icon name="x" size={18} />
       </button>
     </div>
   )
@@ -128,17 +129,16 @@ export function RadarCartao() {
   return (
     <section className="card radar" aria-label="Radar">
       <div className="radar-topo">
-        <span className="radar-pulso" aria-hidden="true" />
         <h3>Radar</h3>
-        <span className="muted small grow">o que merece atenção</span>
+        <span className="grow" />
         <a href="#radar" className="muted small">
-          Tudo ›
+          Ver tudo
         </a>
       </div>
       <Aviso a={primeiro} r={r} />
       {outros.length > 0 && (
         <button type="button" className="radar-mais" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>
-          {aberto ? 'Mostrar menos' : `Mais ${outros.length} no radar`} <span aria-hidden="true">{aberto ? '⌃' : '⌄'}</span>
+          {aberto ? 'Mostrar menos' : `Mais ${outros.length} no radar`} <Icon name={aberto ? 'cima' : 'baixo'} size={16} />
         </button>
       )}
       {aberto && outros.map((a) => <Aviso key={a.id} a={a} r={r} menor />)}
@@ -151,8 +151,7 @@ export default function RadarPagina() {
   const r = useRadar()
   return (
     <div className="page">
-      <a href="#settings" className="voltar">‹ Configurações</a>
-      <PageHeader title="Radar" />
+      <PageHeader title="Radar" voltar={['#settings', 'Configurações']} />
       {r.achados.length === 0 && <Empty icon="📡" text="Nada pedindo atenção agora. O radar avisa quando notar alguma coisa." />}
       {r.achados.length > 0 && (
         <section className="card radar" aria-label="Avisos de agora">
@@ -168,7 +167,7 @@ export default function RadarPagina() {
           <section className="card radar-lista">
             {r.escondidos.map((a) => (
               <div key={a.id} className="radar-linha">
-                <span aria-hidden="true">{a.icone}</span>
+                <span className="bola" aria-hidden="true"><Simbolo e={a.icone} size={20} /></span>
                 <div className="grow">
                   <b>{a.titulo}</b>
                   <small className="muted">{a.adiado ? 'Volta amanhã' : 'Dispensado'}</small>
@@ -188,7 +187,7 @@ export default function RadarPagina() {
           const ligado = !r.estado.desligados.includes(tipo)
           return (
             <label key={tipo} className="radar-linha">
-              <span aria-hidden="true">{icone}</span>
+              <span className="bola" aria-hidden="true"><Simbolo e={icone} size={20} /></span>
               <div className="grow">
                 <b>{nome}</b>
                 <small className="muted">{desc}</small>
@@ -198,7 +197,7 @@ export default function RadarPagina() {
           )
         })}
       </section>
-      <p className="muted small">Estas escolhas valem só para você, em todos os seus aparelhos. Às 19h30 o radar manda no máximo um aviso por dia para o celular; isso se desliga em Notificações.</p>
+      <p className="muted small">Estas escolhas valem só para você. O celular recebe no máximo um aviso do radar por dia, às 19h30.</p>
     </div>
   )
 }

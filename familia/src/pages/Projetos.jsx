@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { byId, list, remove, save, update, useStore } from '../store.js'
 import { COLORS, fmtDate, money, separarLista, today } from '../utils.js'
-import { Avatar, Empty, Fab, Field, MemberPicker, Modal, PageHeader, PerguntaApagar, Segmented, useMembers, useNewIntent } from '../ui.jsx'
+import { Avatar, Empty, Novo, Field, MemberPicker, Modal, PageHeader, PerguntaApagar, Segmented, useMembers, useNewIntent } from '../ui.jsx'
+import { Icon } from '../icons.jsx'
 import { toast, vibrate } from '../toast.jsx'
 import { EMOJIS_PROJETO, etapasDe, metricas, resumoDaSituacao, SITUACOES } from '../projetos.js'
 import { Responsaveis, TaskForm, toggleTask } from './Tasks.jsx'
@@ -64,35 +65,13 @@ export default function Projetos() {
   const mostrados = (aba === 'ativos' ? ativos : prontos).sort(
     (a, b) => (PESO[a.m.situacao] ?? 9) - (PESO[b.m.situacao] ?? 9) || (a.p.prazo || '9999').localeCompare(b.p.prazo || '9999') || (b.p.updatedAt || 0) - (a.p.updatedAt || 0)
   )
-  const comEtapas = ativos.filter(({ m }) => m.total)
-  const media = comEtapas.length ? Math.round(comEtapas.reduce((s, { m }) => s + m.pct, 0) / comEtapas.length) : 0
-  const conta = (sit) => ativos.filter(({ m }) => sit.includes(m.situacao)).length
 
   return (
     <div className="page">
-      <PageHeader kicker="Projetos" title="Planos da *família*" />
-      {todos.length > 0 && (
-        <section className="pj-resumo">
-          <div className="grow">
-            <small>Projetos em andamento</small>
-            <b className="pj-resumo-n">
-              {ativos.length} <span>{ativos.length === 1 ? 'projeto' : 'projetos'}</span>
-            </b>
-            <div className="pj-resumo-chips">
-              {conta(['no-prazo', 'andamento']) > 0 && <span>✓ {conta(['no-prazo', 'andamento'])} em dia</span>}
-              {conta(['atencao']) > 0 && <span className="alerta">! {conta(['atencao'])} em atenção</span>}
-              {conta(['atrasado']) > 0 && <span className="perigo">⏰ {conta(['atrasado'])} atrasado{conta(['atrasado']) > 1 ? 's' : ''}</span>}
-              {prontos.length > 0 && <span>🏁 {prontos.length} concluído{prontos.length > 1 ? 's' : ''}</span>}
-            </div>
-          </div>
-          <Anel pct={media} cor="#fff" tam={78} traco={8}>
-            <b>{media}%</b>
-            <small>média</small>
-          </Anel>
-        </section>
-      )}
-
-      {todos.length > 0 && <Segmented options={[['ativos', `Em andamento · ${ativos.length}`], ['prontos', `Concluídos · ${prontos.length}`]]} value={aba} onChange={setAba} />}
+      <PageHeader title="Projetos">
+        <Novo onClick={() => setEditando({})}>Projeto</Novo>
+      </PageHeader>
+      {todos.length > 0 && <Segmented options={[['ativos', 'Em andamento'], ['prontos', 'Concluídos']]} value={aba} onChange={setAba} />}
 
       {todos.length === 0 && (
         <Empty icon="🎯" text="Reforma da cozinha, viagem de férias, festa de aniversário… Crie um projeto, divida em etapas e acompanhe o progresso da família.">
@@ -119,9 +98,9 @@ export default function Projetos() {
             </div>
             <div className="pj-cartao-pe">
               <span>
-                <b>{m.pct}%</b> · {m.feitas} de {m.total} {m.total === 1 ? 'etapa' : 'etapas'}
+                {m.feitas} de {m.total} {m.total === 1 ? 'etapa' : 'etapas'}
               </span>
-              {textoPrazo(m) && <span className={m.diasParaPrazo < 0 && m.situacao !== 'pronto' ? 'late' : ''}>📅 {textoPrazo(m)}</span>}
+              {textoPrazo(m) && <span className={m.diasParaPrazo < 0 && m.situacao !== 'pronto' ? 'late' : ''}>{textoPrazo(m)}</span>}
               <span className="grow" />
               <Pessoas ids={p.members} />
             </div>
@@ -129,7 +108,6 @@ export default function Projetos() {
         ))}
       </div>
 
-      <Fab onClick={() => setEditando({})} label="Novo projeto" />
       {editando && <FormProjeto initial={editando} onClose={() => setEditando(null)} />}
     </div>
   )
@@ -193,33 +171,28 @@ function Detalhe({ p, onVoltar, onEditar, editando, setEditando }) {
     if (!t.done) {
       vibrate()
       const falta = m.restantes - 1
-      toast(falta === 0 ? `🎉 “${p.title}”: todas as etapas concluídas!` : `“${t.title}” concluída · faltam ${falta}`)
+      toast(falta === 0 ? `“${p.title}”: todas as etapas prontas` : `“${t.title}” concluída. ${falta === 1 ? 'Falta 1' : `Faltam ${falta}`}`)
     }
   }
   const mudarStatus = (status) => {
     const antes = p.status || 'ativo'
     update(p.id, { status, concluidoEm: status === 'concluido' ? Date.now() : null })
-    toast(status === 'concluido' ? `🏁 “${p.title}” concluído!` : status === 'pausado' ? 'Projeto pausado' : 'Projeto retomado', { label: 'Desfazer', run: () => update(p.id, { status: antes }) })
+    toast(status === 'concluido' ? `“${p.title}” concluído` : status === 'pausado' ? 'Projeto pausado' : 'Projeto retomado', { label: 'Desfazer', run: () => update(p.id, { status: antes }) })
   }
   const maxSemana = Math.max(1, ...m.semanas.map((s) => s.n))
   const maxPessoa = Math.max(1, ...m.porPessoa.map((x) => x.n))
 
   return (
     <div className="page pj-detalhe" style={{ '--pj': cor }}>
-      <div className="row pj-topo">
-        <button className="btn ghost" onClick={onVoltar}>
-          ‹ Projetos
+      <PageHeader title={p.title} voltar={['#projetos', 'Projetos']}>
+        <button type="button" className="faixa-bt" onClick={onEditar} aria-label="Editar projeto">
+          <Icon name="editar" size={22} />
         </button>
-        <span className="grow" />
-        <button className="icon-btn" onClick={onEditar} aria-label="Editar projeto">
-          ✏️
-        </button>
-      </div>
+      </PageHeader>
 
       <section className="pj-heroi">
         <div className="pj-heroi-txt">
           <span className="pj-emoji grande">{p.emoji || '🎯'}</span>
-          <h1>{p.title}</h1>
           {p.descricao && <p className="pj-desc">{p.descricao}</p>}
           <div className="row pj-heroi-linha">
             <Selo situacao={m.situacao} />
@@ -258,20 +231,20 @@ function Detalhe({ p, onVoltar, onEditar, editando, setEditando }) {
         </div>
         <div className={'card pj-metrica' + (m.prazo && m.previsao && m.previsao > m.prazo ? ' alerta' : '')}>
           <small>Previsão de término</small>
-          <b>{m.situacao === 'pronto' ? '🏁' : m.previsao ? curta(m.previsao) : '—'}</b>
+          <b>{m.situacao === 'pronto' ? 'Pronto' : m.previsao ? curta(m.previsao) : '—'}</b>
           <span className="muted small">{m.porSemana ? `ritmo: ${String(m.porSemana).replace('.', ',')} ${m.porSemana === 1 ? 'etapa' : 'etapas'}/semana` : m.situacao === 'pronto' ? 'tudo pronto' : 'conclua etapas para calcular'}</span>
         </div>
         <div className={'card pj-metrica' + (m.atrasadas ? ' perigo' : '')}>
           <small>Etapas atrasadas</small>
           <b>{m.atrasadas}</b>
-          <span className="muted small">{m.atrasadas ? 'passaram do prazo' : 'nenhuma 👍'}</span>
+          <span className="muted small">{m.atrasadas ? 'passaram do prazo' : 'nenhuma'}</span>
         </div>
       </div>
 
       {(m.orcamento > 0 || m.gasto > 0) && (
         <section className="card pj-bloco">
           <div className="row">
-            <h3 className="grow">💰 Orçamento</h3>
+            <h2 className="grow">Orçamento</h2>
             <button type="button" className="btn ghost small" onClick={() => setGasto({ projetoId: p.id, category: 'Casa' })}>
               + Gasto
             </button>
@@ -294,8 +267,7 @@ function Detalhe({ p, onVoltar, onEditar, editando, setEditando }) {
 
       {m.total > 0 && (
         <section className="card pj-bloco">
-          <h3>📈 Evolução</h3>
-          <p className="muted small">Etapas concluídas por semana</p>
+          <h2>Etapas por semana</h2>
           <div className="pj-grafico" role="img" aria-label={`Etapas concluídas nas últimas 8 semanas: ${m.semanas.map((s) => s.n).join(', ')}`}>
             {m.semanas.map((s, k) => (
               <div key={s.ini} className={'pj-col' + (k === 7 ? ' atual' : '')}>
@@ -310,7 +282,7 @@ function Detalhe({ p, onVoltar, onEditar, editando, setEditando }) {
 
       {m.porPessoa.length > 0 && (
         <section className="card pj-bloco">
-          <h3>🙌 Quem está fazendo</h3>
+          <h2>Quem está fazendo</h2>
           <div className="pj-pessoas">
             {m.porPessoa.map(({ id, n }) => (
               <div key={id} className="pj-pessoa">
@@ -327,7 +299,7 @@ function Detalhe({ p, onVoltar, onEditar, editando, setEditando }) {
       )}
 
       <section className="pj-etapas">
-        <h3 className="section-title">Etapas</h3>
+        <h2 className="section-title">Etapas</h2>
         <form className="row add-row" onSubmit={adicionar}>
           <input className="grow" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Nova etapa (ex.: comprar tinta, pintar a sala)" aria-label="Nova etapa" />
           <button className="btn primary">Adicionar</button>
@@ -341,7 +313,7 @@ function Detalhe({ p, onVoltar, onEditar, editando, setEditando }) {
         {feitas.length > 0 && (
           <>
             <button type="button" className="btn ghost small pj-ver-feitas" onClick={() => setVerFeitas(!verFeitas)}>
-              {verFeitas ? '▾' : '▸'} Concluídas ({feitas.length})
+              <Icon name={verFeitas ? 'cima' : 'baixo'} size={16} /> Concluídas ({feitas.length})
             </button>
             {verFeitas && (
               <ul className="pj-etapas-lista feitas">
@@ -362,16 +334,16 @@ function Detalhe({ p, onVoltar, onEditar, editando, setEditando }) {
         ) : (
           <>
             <button type="button" className="btn ghost" onClick={() => mudarStatus(p.status === 'pausado' ? 'ativo' : 'pausado')}>
-              {p.status === 'pausado' ? '▶ Retomar' : '⏸ Pausar'}
+              {p.status === 'pausado' ? 'Retomar' : 'Pausar'}
             </button>
             {!(m.orcamento > 0 || m.gasto > 0) && (
               <button type="button" className="btn ghost" onClick={() => setGasto({ projetoId: p.id, category: 'Casa' })}>
-                💰 Lançar gasto
+                Lançar gasto
               </button>
             )}
             {m.total > 0 && m.situacao !== 'pronto' && (
               <button type="button" className="btn ghost" onClick={() => confirm('Marcar o projeto como concluído, mesmo com etapas faltando?') && mudarStatus('concluido')}>
-                🏁 Concluir
+                Concluir
               </button>
             )}
           </>
@@ -392,7 +364,7 @@ function Etapa({ t, onMarcar, onAbrir }) {
       <input type="checkbox" checked={!!t.done} onChange={onMarcar} aria-label={`Concluir “${t.title}”`} />
       <button type="button" className="grow pj-etapa-txt" onClick={onAbrir}>
         <span>{t.title}</span>
-        {t.due && <small className={atrasada ? 'late' : 'muted'}>📅 {curta(t.due)}{atrasada ? ' · atrasada' : ''}</small>}
+        {t.due && <small className={atrasada ? 'late' : 'muted'}>{curta(t.due)}{atrasada ? ', atrasada' : ''}</small>}
       </button>
       <Responsaveis ids={t.assignees?.length ? t.assignees : t.assignee ? [t.assignee] : []} size={24} />
     </li>

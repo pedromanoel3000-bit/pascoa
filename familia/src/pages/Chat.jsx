@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { byId, list, markRead, remove, save, useStore } from '../store.js'
 import { fmtDate, fmtTime, ymd } from '../utils.js'
 import { Foto, novaFoto } from '../fotos.jsx'
+import { Icon } from '../icons.jsx'
 import { Avatar, PageHeader, useMembers } from '../ui.jsx'
 import { toast } from '../toast.jsx'
 
@@ -18,17 +19,17 @@ export default function Chat() {
   const st = useStore()
   const members = useMembers().filter((m) => m.id !== st.me)
   const [conv, setConv] = useState('family')
-  const convs = [['family', '👨‍👩‍👧‍👦 Família', null], ...members.map((m) => [convKey(st.me, m.id), m.name, m])]
+  const convs = [['family', 'Família', null], ...members.map((m) => [convKey(st.me, m.id), m.name, m])]
 
   return (
     <div className="page chat-page">
       <PageHeader title="Chat" />
-      <div className="conv-tabs">
+      <div className="filtros">
         {convs.map(([k, label, m]) => {
           const n = unreadCount(st, k)
           return (
-            <button key={k} className={'chip' + (conv === k ? ' on' : '')} onClick={() => setConv(k)}>
-              {m && <Avatar member={m} size={22} />} {label}
+            <button type="button" key={k} className={conv === k ? 'on' : ''} aria-pressed={conv === k} onClick={() => setConv(k)}>
+              {label}
               {n > 0 && conv !== k && <b className="badge">{n}</b>}
             </button>
           )
@@ -76,7 +77,7 @@ function Conversation({ conv }) {
   return (
     <>
       <div className="messages">
-        {msgs.length === 0 && <p className="muted center">Nenhuma mensagem ainda. Diga oi! 👋</p>}
+        {msgs.length === 0 && <p className="muted center">Nenhuma mensagem ainda. Diga oi!</p>}
         {msgs.map((m) => {
           const mine = m.createdBy === st.me
           const day = ymd(new Date(m.createdAt))
@@ -109,11 +110,13 @@ function Conversation({ conv }) {
       </div>
       <form className="chat-input" onSubmit={send}>
         <label className="icon-btn" aria-label="Enviar foto">
-          📷
+          <Icon name="photos" size={24} />
           <input type="file" accept="image/*" hidden onChange={sendPhoto} />
         </label>
         <input className="grow" value={text} onChange={(e) => setText(e.target.value)} placeholder="Mensagem" />
-        <button className="btn primary">Enviar</button>
+        <button className="btn primary" aria-label="Enviar" disabled={!text.trim()}>
+          <Icon name="enviar" size={22} stroke={2.4} />
+        </button>
       </form>
     </>
   )

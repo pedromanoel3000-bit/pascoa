@@ -7,59 +7,50 @@ export const ATALHOS = {
   compras: ['#lists/new', 'list', 'Compras', '#12a594', 'Criar'],
   gasto: ['#budget/new', 'budget', 'Gasto', '#18794e', 'Criar'],
   nota: ['#notes/new', 'notes', 'Nota', '#ad7f00', 'Criar'],
-  magia: ['magia', 'spark', 'Mágica', '#8e4ec6', 'Criar'],
+  magia: ['magia', 'mic', 'Falar', '#8e4ec6', 'Criar'],
   mensagem: ['#chat', 'chat', 'Mensagem', '#0090ff', 'Abrir'],
   agenda: ['#calendar', 'calendar', 'Agenda', '#3e63dd', 'Abrir'],
   listas: ['#lists', 'list', 'Listas', '#12a594', 'Abrir'],
   tarefas: ['#tasks', 'tasks', 'Tarefas', '#46a758', 'Abrir'],
   mural: ['#mural', 'pin', 'Mural', '#d6409f', 'Abrir'],
   treino: ['#treino', 'dumbbell', 'Treino', '#e54d2e', 'Abrir'],
-  refeicoes: ['#meals', 'meals', 'Refeições', '#f76b15', 'Abrir'],
+  refeicoes: ['#meals', 'meals', 'Comida', '#f76b15', 'Abrir'],
   fotos: ['#photos', 'photos', 'Fotos', '#d6409f', 'Abrir'],
   radar: ['#radar', 'spark', 'Radar', '#8e4ec6', 'Abrir'],
-  desejos: ['#wishes', 'gift', 'Desejos', '#e5484d', 'Abrir'],
+  desejos: ['#wishes', 'wishes', 'Desejos', '#e5484d', 'Abrir'],
   contatos: ['#contacts', 'contacts', 'Contatos', '#8e4ec6', 'Abrir'],
-  orcamento: ['#budget', 'budget', 'Orçamento', '#18794e', 'Abrir'],
+  orcamento: ['#budget', 'budget', 'Contas', '#18794e', 'Abrir'],
   localizacao: ['#locator', 'locator', 'Localização', '#e5484d', 'Abrir'],
   notas: ['#notes', 'notes', 'Notas', '#ad7f00', 'Abrir'],
-  familia: ['#settings', 'settings', 'Configurações', '#6e6c80', 'Abrir'],
+  familia: ['#settings', 'ajustes', 'Configurações', '#6e6c80', 'Abrir'],
   avisos: ['#notifications', 'bell', 'Notificações', '#f76b15', 'Abrir'],
 }
-/** Os atalhos com o nome certo: para quem tem um plano de dieta, Refeições se chama Dieta. */
-export const atalhosDe = (comDieta) => (comDieta ? { ...ATALHOS, refeicoes: ATALHOS.refeicoes.map((x) => (x === 'Refeições' ? 'Dieta' : x)) } : ATALHOS)
 export const ATALHOS_PADRAO = ['evento', 'tarefa', 'compras', 'mensagem', 'gasto']
 export const MAX_ATALHOS = 10
 
+// O Início é sempre a casa, o dia de hoje e os quatro blocos. Estes são os extras, que vêm desligados.
 // id → [nome, o que é]
 export const SECOES = {
-  resumo: ['Resumo do dia', 'Saudação, a semana e quanto a casa já fez hoje'],
-  painel: ['Painel', 'Agenda, tarefas, mercado e projetos com as contagens'],
   tarefas: ['Suas tarefas', 'O que está com você, para marcar como feito'],
-  casa: ['Casa viva', 'O desenho da casa com a saudação'],
   radar: ['Radar', 'O que merece atenção'],
   semana: ['Semana', 'Os próximos 7 dias'],
-  magia: ['Barra mágica', 'Escrever ou falar para criar'],
-  contagens: ['Contagens regressivas', 'Eventos marcados para contar os dias'],
-  atalhos: ['Atalhos rápidos', 'Os botões que você escolher'],
-  hoje: ['Hoje', 'Agenda e refeições do dia'],
+  contagens: ['Contagens regressivas', 'Quantos dias faltam para aniversários e eventos'],
   compras: ['Compras', 'A lista, com campo para adicionar'],
   mural: ['Mural da família', 'Os recados mais recentes, resumidos'],
+  magia: ['Escrever ou falar', 'A barra que entende o que você escreve'],
+  atalhos: ['Atalhos rápidos', 'Os botões que você escolher'],
 }
-export const SECOES_PADRAO = ['resumo', 'painel', 'tarefas', 'radar', 'contagens', 'hoje', 'compras', 'mural', 'casa', 'semana', 'magia', 'atalhos']
-// Escondidos de saída no visual novo (dá para ligar em Personalizar o Início).
-export const OCULTAS_PADRAO = ['casa', 'semana', 'magia', 'atalhos']
-// Blocos novos que entram no topo também para quem já tinha personalizado.
-const NOVOS_NO_TOPO = ['resumo', 'painel']
-export const EM_GRADE = ['hoje', 'compras'] // lado a lado em telas largas
+export const SECOES_PADRAO = Object.keys(SECOES)
+export const VERSAO = 2 // preferências gravadas antes do Início atual não têm versão: delas só valem os atalhos
 
-// Lê o que foi guardado, descartando o que não existe mais e incluindo blocos novos no fim.
+// Lê o que foi guardado, descartando o que não existe mais e incluindo blocos novos no fim (desligados).
 export function lerInicio(item) {
   const atalhos = Array.isArray(item?.atalhos) ? [...new Set(item.atalhos)].filter((a) => ATALHOS[a]).slice(0, MAX_ATALHOS) : ATALHOS_PADRAO
-  const guardadas = Array.isArray(item?.secoes) ? [...new Set(item.secoes)].filter((s) => SECOES[s]) : []
-  const novos = guardadas.length ? NOVOS_NO_TOPO.filter((s) => !guardadas.includes(s)) : []
-  const secoes = [...novos, ...guardadas, ...SECOES_PADRAO.filter((s) => !guardadas.includes(s) && !novos.includes(s))]
-  const ocultas = Array.isArray(item?.ocultas) ? item.ocultas.filter((s) => SECOES[s]) : OCULTAS_PADRAO
-  return { atalhos, secoes, ocultas }
+  const atual = item?.v === VERSAO
+  const guardadas = atual && Array.isArray(item.secoes) ? [...new Set(item.secoes)].filter((s) => SECOES[s]) : []
+  const novas = SECOES_PADRAO.filter((s) => !guardadas.includes(s))
+  const ocultas = atual && Array.isArray(item.ocultas) ? [...new Set([...item.ocultas.filter((s) => SECOES[s]), ...(guardadas.length ? novas : [])])] : SECOES_PADRAO
+  return { v: VERSAO, atalhos, secoes: [...guardadas, ...novas], ocultas }
 }
 
 export const mover = (lista, i, passo) => {

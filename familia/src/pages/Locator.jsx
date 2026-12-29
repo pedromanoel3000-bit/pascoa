@@ -43,7 +43,7 @@ export default function Locator() {
   const stop = () => update(st.me, { shareLocation: false, location: null })
   const checkIn = () => {
     const place = prompt('Onde você está? (ex.: Cheguei na escola)')
-    if (place) save('post', { text: `📍 ${place}`, likes: [], comments: [] })
+    if (place) save('post', { text: place, likes: [], comments: [] })
   }
 
   const located = members.filter((m) => m.shareLocation && m.location)
@@ -52,15 +52,14 @@ export default function Locator() {
 
   return (
     <div className="page">
-      <a href="#settings" className="voltar">‹ Configurações</a>
       <PageHeader title="Localização">
-        <button className="btn ghost" onClick={checkIn}>
-          Fazer check-in
+        <button type="button" className="faixa-novo" onClick={checkIn}>
+          Cheguei
         </button>
       </PageHeader>
       <div className="card row">
         <div className="grow">
-          <b>{sharing ? 'Você está compartilhando sua localização' : 'Sua localização está oculta'}</b>
+          <b>{sharing ? 'A família vê onde você está' : 'Ninguém vê onde você está'}</b>
           <div className="muted small">Atualiza enquanto o app estiver aberto.</div>
         </div>
         {sharing ? (
@@ -81,12 +80,13 @@ export default function Locator() {
           src={`https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${focus.location.lat},${focus.location.lng}`}
         />
       )}
+      <section className="card lista">
       {members.map((m) => (
-        <button key={m.id} className={'card event-row' + (focus?.id === m.id ? ' sel' : '')} onClick={() => setSel(m.id)}>
+        <button type="button" key={m.id} className={'lanc' + (focus?.id === m.id ? ' sel' : '')} onClick={() => setSel(m.id)}>
           <Avatar member={m} />
           <div className="grow">
             <b>{m.name}</b>
-            <div className="muted small">{m.shareLocation && m.location ? `Visto ${timeAgo(m.location.at)} · ±${m.location.acc} m` : 'Não compartilhando'}</div>
+            <div className="muted small">{m.shareLocation && m.location ? `Visto ${timeAgo(m.location.at)}, com ${m.location.acc} m de margem` : 'Não compartilhando'}</div>
           </div>
           {m.location && m.shareLocation && (
             <a
@@ -101,6 +101,7 @@ export default function Locator() {
           )}
         </button>
       ))}
+      </section>
     </div>
   )
 }

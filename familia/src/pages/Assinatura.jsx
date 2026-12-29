@@ -1,3 +1,4 @@
+import { Icon } from '../icons.jsx'
 import { useEffect, useState } from 'react'
 import { Field, Modal } from '../ui.jsx'
 import { toast } from '../toast.jsx'
@@ -185,7 +186,7 @@ export function AvisoAssinatura() {
   if (!texto) return null
   return (
     <a href="#settings" className={'assin-faixa' + (grave ? ' grave' : '')} role="status">
-      {texto} <b>{grave ? 'Renovar' : 'Ver planos'} ›</b>
+      {texto} <b>{grave ? 'Renovar' : 'Ver planos'}</b>
     </a>
   )
 }
@@ -245,7 +246,7 @@ export function AnuncioTeste() {
           setFechado(true)
         }}
       >
-        ✕
+        <Icon name="x" size={18} />
       </button>
       <b key={i} className="anuncio-t">{f.t}</b>
       <p key={'d' + i} className="anuncio-d">{f.d}</p>

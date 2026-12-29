@@ -1,7 +1,7 @@
 // Visual do app, escolhido por aparelho (Configurações → Aparência).
 const CHAVE = 'nosso-lar-tema'
 export const TEMAS = [
-  { id: 'padrao', nome: 'Casa', desc: 'Verde-oliva, creme e terracota', cores: ['#f6f2ea', '#5e6b3a', '#a84a26'], barra: '#f6f2ea' },
+  { id: 'padrao', nome: 'Aconchego', desc: 'Cores suaves, uma para cada assunto', cores: ['#FFF2E8', '#FFCFB6', '#E6DBF6'], barra: '#FFF2E8' },
   { id: 'classico', nome: 'Clássico', desc: 'O visual antigo, em roxo', cores: ['#f5f4fb', '#5b4bdb', '#ffffff'], barra: null },
   { id: 'claro', nome: 'Claro', desc: 'Branco, limpo e discreto', cores: ['#ffffff', '#111111', '#f3f3f1'], barra: '#ffffff' },
   { id: 'noite', nome: 'Noite', desc: 'Escuro com dourado', cores: ['#0d0d12', '#d9b872', '#191921'], barra: '#0d0d12' },

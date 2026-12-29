@@ -1,77 +1,73 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { byId, list, remove, save, update, useStore } from '../store.js'
-import { addDays, describeRepeat, encerrarAntes, eventsOn, finalizeRepeat, fmtDate, MONTHS, nextOccurrence, occursOn, pad, pularDia, responsaveis, today, WEEKDAYS, ymd } from '../utils.js'
+import { addDays, describeRepeat, encerrarAntes, eventsOn, finalizeRepeat, fmtDate, MONTHS, nextOccurrence, occursOn, pad, pularDia, parseYmd, today, WEEKDAYS, ymd } from '../utils.js'
 import { Icon } from '../icons.jsx'
-import { toast, vibrate } from '../toast.jsx'
-import { Responsaveis, TaskForm, toggleTask } from './Tasks.jsx'
+import { toast } from '../toast.jsx'
+import { chave, concluirEvento, feito, repete } from '../eventos.js'
+import { contexto, pegarRascunho } from '../contexto.js'
+import { LinhaDoDia, montarDia } from './Dia.jsx'
+import { useDieta } from './Dieta.jsx'
+import { TaskForm } from './Tasks.jsx'
 import RepeatField from './Repeat.jsx'
-import { Avatar, Fab, Field, MemberPicker, Modal, PageHeader, PerguntaApagar, Segmented, useNewIntent } from '../ui.jsx'
+import { Field, MemberPicker, Modal, PageHeader, PerguntaApagar, Segmented, useMembers, useNewIntent } from '../ui.jsx'
 
-// ---------- concluir eventos ----------
-// Evento que se repete: conclui cada dia separado. Evento único (mesmo de vários dias): conclui de uma vez.
-const repete = (e) => e.repeat && e.repeat !== 'none'
-const chave = (e, d) => (repete(e) ? d : e.date)
-const feito = (e, d) => (e.concluidos || []).includes(chave(e, d))
+const JANELA_REPETIDOS = 30 // dias para trás em que um evento repetido sem concluir ainda conta como atrasado
 
-function concluirEvento(e, dias) {
-  const antes = e.concluidos || []
-  update(e.id, { concluidos: [...new Set([...antes, ...dias.map((d) => chave(e, d))])].sort() })
-  vibrate()
-  toast(`“${e.title}” concluído ✓`, { label: 'Desfazer', run: () => update(e.id, { concluidos: antes }) })
-}
-function reabrirEvento(e, d) {
-  update(e.id, { concluidos: (e.concluidos || []).filter((x) => x !== chave(e, d)) })
-}
-
-const JANELA_REPETIDOS = 30 // dias para trás em que um evento repetido sem ✓ ainda conta como atrasado
-
-// Eventos que passaram sem ✓ e tarefas vencidas: aparecem no dia de hoje até serem concluídos.
-function atrasadosAte(hoje, events, tarefas) {
+// Eventos que passaram sem concluir: aparecem no dia de hoje até serem concluídos.
+function atrasadosAte(hoje, events) {
   const lista = []
   for (const e of events) {
     if (!e.date || e.date >= hoje) continue
     if (!repete(e)) {
       const fim = e.endDate && e.endDate > e.date ? e.endDate : e.date
-      if (fim < hoje && !feito(e, e.date)) lista.push({ tipo: 'evento', e, dias: [e.date] })
+      if (fim < hoje && !feito(e, e.date)) lista.push({ e, dias: [e.date] })
       continue
     }
     const dias = []
     const de = e.date > addDays(hoje, -JANELA_REPETIDOS) ? e.date : addDays(hoje, -JANELA_REPETIDOS)
     for (let d = de; d < hoje; d = addDays(d, 1)) if (occursOn(e, d) && !feito(e, d)) dias.push(d)
-    if (dias.length) lista.push({ tipo: 'evento', e, dias })
+    if (dias.length) lista.push({ e, dias })
   }
-  for (const t of tarefas) if (!t.done && t.due < hoje) lista.push({ tipo: 'tarefa', t, dias: [t.due] })
   return lista.sort((a, b) => a.dias[0].localeCompare(b.dias[0]))
 }
+
+const curta = (d) => fmtDate(d, { day: 'numeric', month: 'short' })
 
 const REMIND = [['none', 'Sem lembrete'], [0, 'Na hora'], [10, '10 minutos antes'], [30, '30 minutos antes'], [60, '1 hora antes'], [120, '2 horas antes'], [1440, '1 dia antes']]
 
 export default function Calendar() {
   const st = useStore()
-  const [sel, setSel] = useState(today())
-  const [view, setView] = useState('month')
-  const [month, setMonth] = useState(() => today().slice(0, 7))
+  const dieta = useDieta()
+  const members = useMembers()
+  const hoje = today()
+  const [sel, setSel] = useState(hoje)
+  const [inicio, setInicio] = useState(hoje) // primeiro dia da faixa da semana
+  const [view, setView] = useState('semana')
+  const [month, setMonth] = useState(() => hoje.slice(0, 7))
   const [editing, setEditing] = useState(null)
   const [diaAberto, setDiaAberto] = useState(null) // em qual dia da repetição o evento foi aberto
-  const [tarefa, setTarefa] = useState(null) // tarefa aberta (ou nova) aqui mesmo na agenda
-  const [criando, setCriando] = useState(false) // menu do + aberto: evento ou tarefa
-  const abrir = (item, dia) => {
-    setDiaAberto(dia || null)
-    setEditing(item)
-  }
+  const [tarefa, setTarefa] = useState(null) // tarefa aberta aqui mesmo na agenda
   const [filter, setFilter] = useState([])
   const touch = useRef(null)
-  useNewIntent(() => setEditing({ date: today() }))
+  useNewIntent(() => setEditing({ date: today(), ...pegarRascunho() }))
+  // O + do menu usa o dia escolhido aqui.
+  useEffect(() => {
+    contexto.dia = sel
+    return () => (contexto.dia = null)
+  }, [sel])
+
+  const abrir = (l, dia) => {
+    if (l.tipo === 'refeicao') return (location.hash = '#meals')
+    if (l.tipo === 'tarefa') return setTarefa(l.item)
+    if (l.item.birthday) return l.item.members?.[0] ? (location.hash = '#wishes/' + l.item.members[0]) : undefined
+    setDiaAberto(dia || null)
+    setEditing(l.item)
+  }
 
   const people = [...list(st, 'member'), ...list(st, 'contact')]
   let events = list(st, 'event')
   if (filter.length) events = events.filter((e) => !e.members?.length || e.members.some((m) => filter.includes(m)))
-  const dayEvents = (d) => eventsOn(events, people, d)
-  // Tarefas com prazo também aparecem na agenda (com o mesmo filtro de pessoas).
-  const tarefas = list(st, 'task').filter((t) => t.due && (!filter.length || !responsaveis(t).length || responsaveis(t).some((id) => filter.includes(id))))
-  const hoje = today()
-  const atrasos = atrasadosAte(hoje, events, tarefas)
-  const dia = (d) => ({ day: d, events: dayEvents(d), tasks: tarefas.filter((t) => t.due === d), atrasos: d === hoje ? atrasos : [] })
+  const atrasos = sel === hoje ? atrasadosAte(hoje, events) : []
 
   const [y, m] = month.split('-').map(Number)
   const first = new Date(y, m - 1, 1)
@@ -81,112 +77,112 @@ export default function Calendar() {
     const d = new Date(y, m - 1 + n, 1)
     setMonth(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`)
   }
-  const goToday = () => {
-    setSel(today())
-    setMonth(today().slice(0, 7))
+  const shiftSemana = (n) => {
+    const d = addDays(inicio, n * 7)
+    setInicio(d)
+    setSel(d <= hoje && hoje < addDays(d, 7) ? hoje : d)
   }
+  const trocarVisao = (v) => {
+    if (v === 'semana' && (sel < inicio || sel > addDays(inicio, 6))) setInicio(sel >= hoje && sel <= addDays(hoje, 6) ? hoje : sel)
+    if (v === 'mes') setMonth(sel.slice(0, 7))
+    setView(v)
+  }
+  const arrastar = (mudar) => ({
+    onTouchStart: (e) => (touch.current = e.touches[0].clientX),
+    onTouchEnd: (e) => {
+      const dx = e.changedTouches[0].clientX - (touch.current ?? e.changedTouches[0].clientX)
+      if (Math.abs(dx) > 60) mudar(dx < 0 ? 1 : -1)
+      touch.current = null
+    },
+  })
+  const foraDaSemana = inicio !== hoje
 
   return (
     <div className="page">
-      <PageHeader kicker="Agenda" title="A *semana*">
-        <Segmented options={[['month', 'Mês'], ['agenda', 'Próximos']]} value={view} onChange={setView} />
-      </PageHeader>
-      <MemberPicker value={filter} onChange={setFilter} />
+      <PageHeader title="Agenda" />
+      <Segmented options={[['semana', 'Semana'], ['mes', 'Mês'], ['proximos', 'Próximos']]} value={view} onChange={trocarVisao} />
 
-      {view === 'month' ? (
-        <>
+      {view === 'semana' && (
+        <div className="semana-caixa" {...arrastar(shiftSemana)}>
+          <nav className="semana-faixa" aria-label="Escolher o dia">
+            {Array.from({ length: 7 }, (_, i) => addDays(inicio, i)).map((d) => (
+              <button type="button" key={d} className={d === sel ? 'on' : ''} aria-pressed={d === sel} onClick={() => setSel(d)} aria-label={fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long' })}>
+                <small>{d === hoje ? 'hoje' : WEEKDAYS[parseYmd(d).getDay()].toLowerCase()}</small>
+                <b>{Number(d.slice(8))}</b>
+                <i className={eventsOn(events, people, d).length ? 'tem' : ''} />
+              </button>
+            ))}
+          </nav>
+          {foraDaSemana && (
+            <button type="button" className="link" onClick={() => (setInicio(hoje), setSel(hoje))}>
+              Voltar para hoje
+            </button>
+          )}
+        </div>
+      )}
+
+      {view === 'mes' && (
+        <section className="card cal-mes">
           <div className="cal-nav">
-            <button className="icon-btn" onClick={() => shift(-1)} aria-label="Mês anterior">
-              ‹
+            <button type="button" className="icon-btn" onClick={() => shift(-1)} aria-label="Mês anterior">
+              <Icon name="esquerda" size={20} />
             </button>
             <h2>
               {MONTHS[m - 1]} {y}
             </h2>
-            <button className="icon-btn" onClick={() => shift(1)} aria-label="Próximo mês">
-              ›
-            </button>
-            <button className="btn ghost small" onClick={goToday}>
-              Hoje
+            <button type="button" className="icon-btn" onClick={() => shift(1)} aria-label="Próximo mês">
+              <Icon name="direita" size={20} />
             </button>
           </div>
-          <div
-            className="cal-grid"
-            onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
-            onTouchEnd={(e) => {
-              const dx = e.changedTouches[0].clientX - (touch.current ?? e.changedTouches[0].clientX)
-              if (Math.abs(dx) > 60) shift(dx < 0 ? 1 : -1)
-              touch.current = null
-            }}
-          >
+          <div className="cal-grid" {...arrastar(shift)}>
             {WEEKDAYS.map((w) => (
               <div key={w} className="cal-wd">
-                {w}
+                {w.toLowerCase()}
               </div>
             ))}
             {cells.map((d) => {
-              const evs = dayEvents(d)
+              const evs = eventsOn(events, people, d)
               return (
-                <button
-                  key={d}
-                  className={'cal-cell' + (d.slice(0, 7) !== month ? ' out' : '') + (d === today() ? ' today' : '') + (d === sel ? ' sel' : '')}
-                  onClick={() => setSel(d)}
-                  onDoubleClick={() => setEditing({ date: d })}
-                >
+                <button type="button" key={d} className={'cal-cell' + (d.slice(0, 7) !== month ? ' out' : '') + (d === hoje ? ' today' : '') + (d === sel ? ' sel' : '')} aria-pressed={d === sel} onClick={() => setSel(d)}>
                   <span className="cal-num">{Number(d.slice(8))}</span>
                   <span className="cal-dots">
                     {evs.slice(0, 3).map((e) => (
-                      <i key={e.id} style={{ background: colorOf(st, e) }} title={e.title}>
+                      <i key={e.id} style={{ '--c': colorOf(st, e) }} title={e.title}>
                         <span>{e.title}</span>
                       </i>
                     ))}
-                    {evs.length > 3 && <small>+{evs.length - 3}</small>}
                   </span>
                 </button>
               )
             })}
           </div>
-          <h3 className="section-title">{fmtDate(sel, { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
-          <DayList {...dia(sel)} onOpen={abrir} onOpenTarefa={setTarefa} />
-        </>
-      ) : (
-        <Upcoming dia={dia} onOpen={abrir} onOpenTarefa={setTarefa} />
+        </section>
       )}
 
-      {criando && (
+      {members.length > 1 && (
+        <div className="filtros" role="group" aria-label="De quem">
+          <button type="button" className={filter.length ? '' : 'on'} aria-pressed={!filter.length} onClick={() => setFilter([])}>
+            Todos
+          </button>
+          {members.map((x) => (
+            <button type="button" key={x.id} className={filter.includes(x.id) ? 'on' : ''} aria-pressed={filter.includes(x.id)} onClick={() => setFilter(filter.includes(x.id) ? filter.filter((i) => i !== x.id) : [...filter, x.id])}>
+              {x.name}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {view === 'proximos' ? (
+        <Proximos quem={filter} onAbrir={abrir} />
+      ) : (
         <>
-          <div className="fab-fundo" onClick={() => setCriando(false)} />
-          <div className="fab-menu" role="menu">
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setCriando(false)
-                abrir({ date: sel })
-              }}
-            >
-              <span className="fab-menu-ic">
-                <Icon name="calendar" size={20} />
-              </span>
-              Evento
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setCriando(false)
-                setTarefa({ due: sel })
-              }}
-            >
-              <span className="fab-menu-ic tarefa">
-                <Icon name="tasks" size={20} />
-              </span>
-              Tarefa
-            </button>
-          </div>
+          {sel !== hoje && <h2 className="section-title">{fmtDate(sel, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>}
+          <DiaCompleto {...montarDia(st, dieta, sel, filter)} onAbrir={(l) => abrir(l, sel)} />
+          {atrasos.length > 0 && <Atrasados atrasos={atrasos} onAbrir={abrir} />}
         </>
       )}
-      <Fab onClick={() => setCriando((c) => !c)} label={criando ? 'Fechar' : 'Criar evento ou tarefa'} aberto={criando} />
-      {editing && <EventForm initial={editing} dia={diaAberto} onClose={() => setEditing(null)} />}
+
+      {editing && <EventForm initial={editing} dia={diaAberto} onClose={() => (setEditing(null), setDiaAberto(null))} />}
       {tarefa && <TaskForm initial={st.items[tarefa.id] || tarefa} onClose={() => setTarefa(null)} />}
     </div>
   )
@@ -197,127 +193,55 @@ function colorOf(st, e) {
   return byId(st, e.members?.[0])?.color || '#8b8d98'
 }
 
-function DayList({ day, events, tasks = [], atrasos = [], onOpen, onOpenTarefa }) {
-  const st = useStore()
-  const vazio = !events.length && !tasks.length && !atrasos.length
+function DiaCompleto({ linhas, proximo, onAbrir }) {
+  if (!linhas.length) return <p className="card vazio">Dia livre. Toque no + para anotar.</p>
   return (
-    <>
-      {atrasos.length > 0 && (
-        <section className="atrasados">
-          <div className="row">
-            <h3 className="grow">⚠️ Atrasados ({atrasos.length})</h3>
-            {atrasos.length > 1 && (
-              <button
-                className="btn ghost small"
-                onClick={() => {
-                  if (!confirm(`Concluir os ${atrasos.length} atrasados?`)) return
-                  atrasos.forEach((a) => (a.tipo === 'evento' ? update(a.e.id, { concluidos: [...new Set([...(a.e.concluidos || []), ...a.dias.map((d) => chave(a.e, d))])].sort() }) : toggleTask(a.t, st.me)))
-                  toast('Atrasados concluídos ✓')
-                }}
-              >
-                Concluir todos
-              </button>
-            )}
-          </div>
-          {atrasos.map((a) =>
-            a.tipo === 'evento' ? (
-              <EventoLinha key={'e' + a.e.id} e={a.e} day={a.dias[a.dias.length - 1]} atraso={a.dias} onOpen={onOpen} />
-            ) : (
-              <TarefaLinha key={'t' + a.t.id} t={a.t} atrasada onOpen={onOpenTarefa} />
-            )
-          )}
-        </section>
-      )}
-      {vazio && <p className="muted">Nenhum evento. Toque no + para adicionar.</p>}
-      {events.map((e) => (
-        <EventoLinha key={e.id} e={e} day={day} onOpen={onOpen} />
+    <section className="card dia-lista">
+      {linhas.map((l) => (
+        <LinhaDoDia key={l.id} l={l} proxima={l === proximo} onAbrir={onAbrir} />
       ))}
-      {tasks.map((t) => (
-        <TarefaLinha key={t.id} t={t} onOpen={onOpenTarefa} />
-      ))}
-    </>
+    </section>
   )
 }
 
-const curta = (d) => d.split('-').reverse().slice(0, 2).join('/')
-
-function EventoLinha({ e, day, atraso, onOpen }) {
-  const st = useStore()
-  const ok = !e.birthday && feito(e, day)
+// Compromissos que passaram e ninguém marcou: recolhidos, para não encher o dia.
+function Atrasados({ atrasos, onAbrir }) {
+  const concluirTodos = () => {
+    if (!confirm(`Concluir os ${atrasos.length} compromissos que passaram?`)) return
+    atrasos.forEach((a) => update(a.e.id, { concluidos: [...new Set([...(a.e.concluidos || []), ...a.dias.map((d) => chave(a.e, d))])].sort() }))
+    toast('Compromissos concluídos')
+  }
   return (
-    <div className={'card event-row' + (ok ? ' feito' : '') + (atraso ? ' atrasado' : '')} style={{ borderLeftColor: colorOf(st, e) }}>
-      {!e.birthday && (
-        <button
-          type="button"
-          className={'ev-check' + (ok ? ' on' : '')}
-          onClick={() => (ok ? reabrirEvento(e, day) : concluirEvento(e, atraso || [day]))}
-          aria-label={ok ? `Desmarcar “${e.title}”` : `Concluir “${e.title}”`}
-        >
-          <Icon name="check" size={18} />
+    <details className="card dobra">
+      <summary>Passaram sem marcar ({atrasos.length})</summary>
+      <div className="dia-lista">
+        {atrasos.map(({ e, dias }) => {
+          const ultimo = dias[dias.length - 1]
+          const l = { id: e.id, tipo: 'evento', item: e, ic: 'calendar', cor: 'agenda', titulo: `${e.title}, ${curta(ultimo)}`, hora: null, gente: e.members || [], ok: false, alternar: () => concluirEvento(e, dias) }
+          return <LinhaDoDia key={e.id} l={l} onAbrir={() => onAbrir(l, ultimo)} />
+        })}
+      </div>
+      {atrasos.length > 1 && (
+        <button type="button" className="btn ghost" onClick={concluirTodos}>
+          Concluir todos
         </button>
       )}
-      <button type="button" className="grow ev-main" onClick={() => !e.birthday && onOpen(st.items[e.id], day)}>
-        <span className="event-time">{e.allDay ? 'Dia todo' : `${e.start || ''}${e.end ? '–' + e.end : ''}`}</span>
-        <span className="grow ev-text">
-          <b>{e.title}</b>
-          {atraso && (
-            <span className="late small">
-              {atraso.length > 1 ? `${atraso.length} vezes sem concluir · última em ${curta(atraso[atraso.length - 1])}` : `desde ${curta(atraso[0])}`}
-            </span>
-          )}
-          {e.place && <span className="muted small">📍 {e.place}</span>}
-          {repete(e) && <span className="muted small">🔁 {describeRepeat(e)}</span>}
-        </span>
-      </button>
-      <span className="avatars">
-        {(e.members || []).map((id) => (
-          <Avatar key={id} member={byId(st, id)} size={24} />
-        ))}
-      </span>
-    </div>
+    </details>
   )
 }
 
-function TarefaLinha({ t, atrasada, onOpen }) {
+// Os próximos 60 dias que têm algum compromisso ou tarefa (sem as refeições, que são todo dia).
+function Proximos({ quem, onAbrir }) {
   const st = useStore()
-  return (
-    <div className={'card event-row tarefa' + (t.done ? ' feito' : '') + (atrasada ? ' atrasado' : '')}>
-      <button
-        type="button"
-        className={'ev-check' + (t.done ? ' on' : '')}
-        onClick={() => {
-          toggleTask(t, st.me)
-          if (!t.done) {
-            vibrate()
-            toast(`“${t.title}” concluída 🎉`)
-          }
-        }}
-        aria-label={t.done ? `Reabrir “${t.title}”` : `Concluir “${t.title}”`}
-      >
-        <Icon name="check" size={18} />
-      </button>
-      <button type="button" className="grow ev-main" onClick={() => onOpen(t)} aria-label={`Abrir a tarefa “${t.title}”`}>
-        <span className="event-time">Tarefa</span>
-        <span className="grow ev-text">
-          <b>{t.title}</b>
-          {atrasada && <span className="late small">venceu em {curta(t.due)}</span>}
-        </span>
-      </button>
-      <Responsaveis ids={responsaveis(t)} size={24} />
-    </div>
-  )
-}
-
-function Upcoming({ dia, onOpen, onOpenTarefa }) {
-  const days = Array.from({ length: 60 }, (_, i) => addDays(today(), i))
-    .map((d) => dia(d))
-    .filter((x) => x.events.length || x.tasks.length || x.atrasos.length)
-  if (!days.length) return <p className="muted">Nada nos próximos 60 dias.</p>
-  return days.map((x) => (
-    <div key={x.day}>
-      <h3 className="section-title">{x.day === today() ? 'Hoje' : fmtDate(x.day, { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
-      <DayList {...x} onOpen={onOpen} onOpenTarefa={onOpenTarefa} />
-    </div>
+  const dias = Array.from({ length: 60 }, (_, i) => addDays(today(), i))
+    .map((d) => ({ d, ...montarDia(st, null, d, quem, false) }))
+    .filter((x) => x.linhas.length)
+  if (!dias.length) return <p className="card vazio">Nada nos próximos 60 dias.</p>
+  return dias.map((x) => (
+    <section key={x.d} className="grupo">
+      <h2 className="section-title">{x.d === today() ? 'Hoje' : fmtDate(x.d, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
+      <DiaCompleto linhas={x.linhas} onAbrir={(l) => onAbrir(l, x.d)} />
+    </section>
   ))
 }
 
@@ -474,9 +398,9 @@ function EventForm({ initial, dia, onClose }) {
             </div>
           )}
           <RepeatField repeat={ev.repeat} rule={ev.rule} anchor={ev.date} onChange={(repeat, rule) => setEv({ ...ev, repeat, rule })} />
-          {serie && <p className="muted small dia-aberto">📅 Você abriu {diaPorExtenso(oDia)}. Ao salvar uma mudança, o app pergunta se ela vale só para esse dia, para os próximos ou para todos.</p>}
+          {serie && <p className="muted small dia-aberto">Você abriu {diaPorExtenso(oDia)}. Ao salvar uma mudança, o app pergunta se ela vale só para esse dia, para os próximos ou para todos.</p>}
           <label className="check">
-            <input type="checkbox" checked={!!ev.countdown} onChange={set('countdown')} /> ⏳ Mostrar contagem regressiva no início
+            <input type="checkbox" checked={!!ev.countdown} onChange={set('countdown')} /> Contar os dias que faltam (no Início)
           </label>
           <Field label={ev.allDay ? 'Lembrete (dia inteiro: às 8h do dia)' : 'Lembrete'}>
             <select value={String(ev.remind ?? 30)} onChange={(e) => setEv({ ...ev, remind: e.target.value === 'none' ? 'none' : Number(e.target.value) })}>
@@ -510,7 +434,7 @@ function EventForm({ initial, dia, onClose }) {
       {perguntando && (
         <PerguntaApagar
           titulo={perguntando === 'apagar' ? 'Apagar evento que se repete' : 'Salvar a mudança em quais dias?'}
-          texto={`“${salvo.title}” · ${describeRepeat(salvo)}`}
+          texto={`“${salvo.title}”, ${describeRepeat(salvo)}`}
           opcoes={perguntando === 'apagar' ? opcoesApagar() : opcoesSalvar()}
           onClose={(feito) => (feito ? onClose() : setPerguntando(null))}
         />

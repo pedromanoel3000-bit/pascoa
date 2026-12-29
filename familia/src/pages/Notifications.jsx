@@ -96,9 +96,8 @@ export default function Notifications() {
 
   return (
     <div className="page">
-      <PageHeader title="Notificações">
-        <Segmented options={[['all', 'Todas'], ['unread', `Não lidas${unread.length ? ` (${unread.length})` : ''}`]]} value={filter} onChange={setFilter} />
-      </PageHeader>
+      <PageHeader title="Notificações" />
+      <Segmented options={[['all', 'Todas'], ['unread', `Não lidas${unread.length ? ` (${unread.length})` : ''}`]]} value={filter} onChange={setFilter} />
       {all.length > 0 && (
         <div className="row">
           <button className="btn ghost small" onClick={readAll} disabled={!unread.length}>
@@ -111,16 +110,16 @@ export default function Notifications() {
         </div>
       )}
       {shown.length === 0 && (
-        <Empty icon="🔔" text={filter === 'unread' ? 'Nenhum aviso novo. Tudo em dia!' : 'Ainda não há avisos. Mensagens, tarefas, eventos e lembretes da família aparecem aqui.'} />
+        <Empty icon="🔔" text={filter === 'unread' ? 'Nenhum aviso novo.' : 'Nenhum aviso ainda.'} />
       )}
       {groups.map(([label, items]) => (
         <section key={label} className="notif-group">
           <h3 className="section-title">{label}</h3>
-          <div className="notif-list">
+          <div className="card notif-list">
             {items.map((n) => {
               const [ic, tint] = CAT[n.category] || ['bell', 'var(--primary)']
               return (
-                <Swipe key={n.id} onLeft={() => remove(n.id)} onRight={() => update(n.id, { read: !n.read })} rightLabel={n.read ? 'Não lida' : 'Lida ✓'}>
+                <Swipe key={n.id} onLeft={() => remove(n.id)} onRight={() => update(n.id, { read: !n.read })} rightLabel={n.read ? 'Não lida' : 'Lida'}>
                   <button className={'notif' + (n.read ? '' : ' unread')} onClick={() => open(n)}>
                     <span className="tile-ic notif-ic" style={{ '--t': tint }}>
                       <Icon name={ic} size={20} />
@@ -130,7 +129,7 @@ export default function Notifications() {
                       <span className="notif-body">{n.body}</span>
                       <small className="muted">
                         {timeAgo(n.createdAt)}
-                        {n.count > 1 && ` · ${n.count} novas`}
+                        {n.count > 1 && `, ${n.count} novas`}
                       </small>
                     </span>
                     {!n.read && <i className="notif-dot" aria-label="Não lida" />}
@@ -141,7 +140,7 @@ export default function Notifications() {
           </div>
         </section>
       ))}
-      {all.length > 0 && <p className="muted small center">Arraste para a direita para marcar como lida e para a esquerda para apagar. Ficam guardados os últimos 150 avisos.</p>}
+      {all.length > 0 && <p className="muted small center">Arraste para o lado para marcar como lida ou apagar.</p>}
     </div>
   )
 }

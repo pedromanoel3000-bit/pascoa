@@ -7,6 +7,8 @@ const fold = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toL
 const AR_LIVRE = /\b(churrasco|praia|parque|piquenique|picnic|trilha|passeio|corrida|correr|caminhada|pedal|bike|bicicleta|futebol|jogo|piscina|clube|camping|acampamento|pescaria|feira|quintal|zoologico|sitio|chacara|fazenda|cachoeira|show|festival)\b/
 const PRESENTE = /\b(presente|presentes|lembrancinha)\b/
 const CONTA = /\b(pagar|pagamento|boleto|fatura|conta|contas|vencimento|aluguel|parcela|prestacao|iptu|ipva|condominio|mensalidade)\b/
+/** Tarefa que é uma conta a pagar ("Pagar a luz", "Boleto da escola"). */
+export const ehConta = (t) => CONTA.test(String(t?.title || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase())
 const MERCADO = /\b(mercado|supermercado|compras|feira|atacado|atacadao)\b/
 // Tipos de aviso que a pessoa pode ligar e desligar (tela Radar).
 export const TIPOS = [

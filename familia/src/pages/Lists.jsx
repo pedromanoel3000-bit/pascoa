@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react'
 import { byId, list, remove, save, update, useStore } from '../store.js'
-import { Avatar, Empty, Field, Modal, PageHeader, useNewIntent } from '../ui.jsx'
+import { Avatar, Empty, Field, Modal, useNewIntent } from '../ui.jsx'
+import { Icon } from '../icons.jsx'
+import { TopoComida } from './Comida.jsx'
+import { ComprasDaDieta, useDieta } from './Dieta.jsx'
 import { Swipe, toast, vibrate } from '../toast.jsx'
 import { separarLista } from '../utils.js'
-
-const ICONS = ['🛒', '🧹', '🎁', '🧳', '💊', '📚', '🔧', '🎉', '📝', '🐾']
 
 // Itens limpos com "Limpar" ficam arquivados: somem da lista, mas servem de histórico para as sugestões.
 export const activeItems = (st) => list(st, 'listItem').filter((i) => !i.archived)
@@ -87,6 +88,12 @@ function useArrastar(lista) {
   return { ul, estilo, alca, arrastando: arr ? arr.de : null }
 }
 
+/** A lista de compras da casa: a que tem "compra" no nome ou, se não houver, a mais antiga. */
+export function listaDeCompras(st) {
+  const todas = list(st, 'list').sort((a, b) => a.createdAt - b.createdAt)
+  return todas.find((l) => /compra/i.test(l.title)) || todas[0]
+}
+
 // Adiciona um ou vários itens, sem repetir o que já está pendente. `text` pode ser uma lista de títulos
 // ou o texto digitado (separado por vírgula ou linha; vírgula de preço e parênteses não separam).
 export function addItems(st, listId, text) {
@@ -135,55 +142,54 @@ export function ItemSuggestions({ listId, text, onPick, max = 8, emptyLabel = 'C
   }
   return (
     <div className="suggest">
-      {!typed && <small className="muted">{emptyLabel}:</small>}
+      {!typed && <h2 className="section-title">{emptyLabel}</h2>}
       {options.map((f) => (
         <button type="button" key={f.key} className="chip suggest-chip" onClick={() => pick(f.title)}>
-          + {f.title}
-          {f.n > 1 && <small className="muted"> {f.n}×</small>}
+          <Icon name="plus" size={16} stroke={2.6} /> {f.title}
         </button>
       ))}
     </div>
   )
 }
 
+const DIETA = 'dieta'
+
 export default function Lists() {
   const st = useStore()
+  const plano = useDieta()
   const lists = list(st, 'list').sort((a, b) => a.createdAt - b.createdAt)
-  const [openId, setOpenId] = useState(null)
+  const [openId, setOpenId] = useState(null) // null = a lista de compras
   const [editing, setEditing] = useState(null)
-  useNewIntent(() => setOpenId((lists.find((l) => /compra/i.test(l.title)) || lists[0])?.id || null))
-  const current = lists.find((l) => l.id === openId) || null
-  const items = activeItems(st)
-
-  if (current) return <ListDetail lst={current} onBack={() => setOpenId(null)} onEdit={() => setEditing(current)} editing={editing} setEditing={setEditing} />
+  useNewIntent(() => setOpenId(null))
+  const current = lists.find((l) => l.id === openId) || listaDeCompras(st)
+  const naDieta = openId === DIETA && plano
+  const abas = [...lists].sort((a, b) => (b === listaDeCompras(st)) - (a === listaDeCompras(st)))
 
   return (
     <div className="page">
-      <PageHeader kicker="Listas" title="Tudo o que *falta*">
-        <button className="btn primary" onClick={() => setEditing({})}>
-          + Nova lista
+      <TopoComida aba="lists" />
+      <div className="filtros" role="group" aria-label="Listas">
+        {abas.map((l) => (
+          <button type="button" key={l.id} className={!naDieta && l === current ? 'on' : ''} aria-pressed={!naDieta && l === current} onClick={() => setOpenId(l.id)}>
+            {l.title}
+          </button>
+        ))}
+        {plano && (
+          <button type="button" className={naDieta ? 'on' : ''} aria-pressed={!!naDieta} onClick={() => setOpenId(DIETA)}>
+            Da dieta
+          </button>
+        )}
+        <button type="button" onClick={() => setEditing({})}>
+          <Icon name="plus" size={18} stroke={2.6} /> Lista
         </button>
-      </PageHeader>
-      {lists.length === 0 && <Empty icon="🛒" text="Crie uma lista de compras, de afazeres ou de viagem." />}
-      <div className="tiles">
-        {lists.map((l) => {
-          const its = items.filter((i) => i.listId === l.id)
-          const left = its.filter((i) => !i.done).length
-          return (
-            <button key={l.id} className="card tile" onClick={() => setOpenId(l.id)}>
-              <span className="tile-icon">{l.icon || '📝'}</span>
-              <b>{l.title}</b>
-              <span className="muted small">{left ? `${left} pendente${left > 1 ? 's' : ''}` : its.length ? 'Tudo feito ✔' : 'Vazia'}</span>
-            </button>
-          )
-        })}
       </div>
-      {editing && <ListForm initial={editing} onClose={() => setEditing(null)} />}
+      {naDieta ? <ComprasDaDieta p={plano} onAbrirLista={() => setOpenId(null)} /> : current ? <ListDetail key={current.id} lst={current} onEdit={() => setEditing(current)} /> : <Empty icon="🛒" text="Nenhuma lista ainda. Toque no + para anotar uma compra." />}
+      {editing && <ListForm initial={editing} onClose={() => setEditing(null)} onSaved={(l) => setOpenId(l.id)} onDeleted={() => setOpenId(null)} />}
     </div>
   )
 }
 
-function ListDetail({ lst, onBack, onEdit, editing, setEditing }) {
+function ListDetail({ lst, onEdit }) {
   const st = useStore()
   const [text, setText] = useState('')
   const items = activeItems(st)
@@ -210,44 +216,42 @@ function ListDetail({ lst, onBack, onEdit, editing, setEditing }) {
   }
 
   return (
-    <div className="page">
-      <PageHeader kicker={`${lst.icon || ''} Lista`} title={/compra/i.test(lst.title) && lst.title.trim().split(/\s+/).length === 1 ? 'Lista de *compras*' : lst.title}>
-        <button className="btn ghost" onClick={onBack}>
-          ‹ Listas
+    <>
+      <form className="add-row" onSubmit={add}>
+        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Leite, pão e ovos" aria-label="Adicionar à lista" enterKeyHint="done" />
+        <button className="btn primary" aria-label="Adicionar" disabled={!text.trim()}>
+          <Icon name="plus" size={24} stroke={2.6} />
         </button>
-        <button className="icon-btn" onClick={onEdit} aria-label="Editar lista">
-          ✏️
-        </button>
-      </PageHeader>
-      <form className="row add-row" onSubmit={add}>
-        <input className="grow" value={text} onChange={(e) => setText(e.target.value)} placeholder="Adicionar item (ex.: leite, pão, ovos)" autoFocus />
-        <button className="btn primary">Adicionar</button>
       </form>
-      <ItemSuggestions listId={lst.id} text={text} onPick={pick} max={text.trim() ? 6 : 12} emptyLabel={/compra/i.test(lst.title) ? 'Comprar de novo' : 'Usados antes'} />
-      {items.length === 0 && <Empty icon="📝" text="Lista vazia." />}
-      <ul className={'checklist' + (arrastar.arrastando !== null ? ' reordenando' : '')} ref={arrastar.ul}>
-        {pending.map((i, k) => (
-          <Item key={i.id} item={i} style={arrastar.estilo(k)} arrastando={arrastar.arrastando === k} alca={pending.length > 1 ? arrastar.alca(k) : null} />
-        ))}
-      </ul>
-      {pending.length > 1 && <p className="muted small dica-ordem">Segure ⋮⋮ e arraste para mudar a ordem.</p>}
+      {text.trim() && <ItemSuggestions listId={lst.id} text={text} onPick={pick} max={6} />}
+      {pending.length === 0 && <Empty icon="✅" text={done.length ? 'Tudo pego.' : 'Nada na lista.'} />}
+      {pending.length > 0 && (
+        <ul className={'card checklist' + (arrastar.arrastando !== null ? ' reordenando' : '')} ref={arrastar.ul}>
+          {pending.map((i, k) => (
+            <Item key={i.id} item={i} style={arrastar.estilo(k)} arrastando={arrastar.arrastando === k} alca={pending.length > 1 ? arrastar.alca(k) : null} />
+          ))}
+        </ul>
+      )}
+      {!text.trim() && <ItemSuggestions listId={lst.id} text={text} onPick={pick} max={8} emptyLabel={/compra/i.test(lst.title) ? 'Comprar de novo' : 'Usados antes'} />}
       {done.length > 0 && (
-        <>
-          <div className="row section-title">
-            <h3 className="grow">Concluídos ({done.length})</h3>
-            <button className="btn ghost small" onClick={clearDone}>
-              Limpar
-            </button>
-          </div>
+        <details className="card dobra">
+          <summary>
+            {/compra/i.test(lst.title) ? 'Já no carrinho' : 'Concluídos'} ({done.length})
+          </summary>
           <ul className="checklist done">
             {done.map((i) => (
               <Item key={i.id} item={i} />
             ))}
           </ul>
-        </>
+          <button type="button" className="btn ghost" onClick={clearDone}>
+            Limpar
+          </button>
+        </details>
       )}
-      {editing && <ListForm initial={editing} onClose={() => setEditing(null)} onDeleted={onBack} />}
-    </div>
+      <button type="button" className="link centro" onClick={onEdit}>
+        Editar esta lista
+      </button>
+    </>
   )
 }
 
@@ -270,7 +274,7 @@ function Item({ item, style, arrastando, alca }) {
     setEdit(false)
   }
   return (
-    <Swipe as="li" className={arrastando ? 'arrastando' : ''} style={style} onRight={toggle} onLeft={del} rightLabel={item.done ? 'Voltar' : 'Pegou ✓'}>
+    <Swipe as="li" className={arrastando ? 'arrastando' : ''} style={style} onRight={toggle} onLeft={del} rightLabel={item.done ? 'Voltar' : 'Pegou'}>
       {alca && (
         <button type="button" className="alca" aria-label={`Mover “${item.title}” (setas para cima e para baixo)`} {...alca}>
           <svg width="14" height="20" viewBox="0 0 14 20" aria-hidden="true">
@@ -281,34 +285,35 @@ function Item({ item, style, arrastando, alca }) {
       <input type="checkbox" checked={!!item.done} onChange={toggle} aria-label={item.title} />
       {edit ? (
         <form
-          className="grow"
+          className="grow item-edita"
           onSubmit={(e) => {
             e.preventDefault()
             finish()
           }}
         >
           <input value={title} onChange={(e) => setTitle(e.target.value)} onBlur={finish} autoFocus />
+          <button type="button" className="icon-btn" onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={del} aria-label={`Remover “${item.title}”`}>
+            <Icon name="trash" size={20} />
+          </button>
         </form>
       ) : (
-        <span className="grow item-title" onClick={() => setEdit(true)}>
+        <button type="button" className="grow item-title" onClick={() => setEdit(true)} aria-label={`Editar “${item.title}”`}>
           {item.title}
-        </span>
+        </button>
       )}
-      <Avatar member={who} size={22} />
-      <button className="icon-btn small" onClick={del} aria-label="Remover">
-        ✕
-      </button>
+      {item.done && who && <Avatar member={who} size={28} />}
     </Swipe>
   )
 }
 
-function ListForm({ initial, onClose, onDeleted }) {
+function ListForm({ initial, onClose, onSaved, onDeleted }) {
   const st = useStore()
-  const [l, setL] = useState({ title: '', icon: '🛒', ...initial })
+  const [l, setL] = useState({ title: '', icon: '📝', ...initial })
   const submit = (e) => {
     e.preventDefault()
-    save('list', l)
+    const nova = save('list', l)
     onClose()
+    onSaved?.(nova)
   }
   const del = () => {
     if (!confirm('Apagar a lista e todos os itens?')) return
@@ -325,13 +330,6 @@ function ListForm({ initial, onClose, onDeleted }) {
         <Field label="Nome">
           <input value={l.title} onChange={(e) => setL({ ...l, title: e.target.value })} required autoFocus />
         </Field>
-        <div className="emoji-row">
-          {ICONS.map((i) => (
-            <button type="button" key={i} className={'emoji' + (l.icon === i ? ' on' : '')} onClick={() => setL({ ...l, icon: i })}>
-              {i}
-            </button>
-          ))}
-        </div>
         <div className="row">
           {l.id && (
             <button type="button" className="btn danger" onClick={del}>

@@ -1,12 +1,19 @@
-import { useEffect, useRef } from 'react'
-import { Icon } from './icons.jsx'
+import { createContext, useContext, useEffect, useRef } from 'react'
+import { Icon, Simbolo } from './icons.jsx'
 import { byId, list, useStore } from './store.js'
 
 export function Avatar({ member, size = 36 }) {
   if (!member) return <span className="avatar" style={{ width: size, height: size, background: '#999' }}>?</span>
   return (
-    <span className="avatar" title={member.name} style={{ width: size, height: size, background: member.color, fontSize: size * 0.5 }}>
-      {member.photo ? <img src={member.photo} alt="" /> : member.emoji || member.name?.[0]?.toUpperCase()}
+    <span className="avatar" title={member.name} style={{ width: size, height: size, '--av': member.color, fontSize: size * 0.5 }}>
+      {member.photo ? (
+        <img src={member.photo} alt="" />
+      ) : (
+        <>
+          <span className="av-rosto">{member.emoji || member.name?.[0]?.toUpperCase()}</span>
+          <span className="av-letra">{member.name?.[0]?.toUpperCase()}</span>
+        </>
+      )}
     </span>
   )
 }
@@ -32,7 +39,7 @@ export function Modal({ title, onClose, children, footer }) {
       <div className="modal" role="dialog" aria-label={title}>
         <header>
           <h2>{title}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="Fechar">✕</button>
+          <button className="icon-btn" onClick={onClose} aria-label="Fechar"><Icon name="x" /></button>
         </header>
         <div className="modal-body">{children}</div>
         {footer && <footer>{footer}</footer>}
@@ -101,38 +108,44 @@ export function MemberPicker({ value = [], onChange, single = false }) {
 export function Empty({ icon, text, children }) {
   return (
     <div className="empty">
-      <div className="empty-icon">{icon}</div>
+      <div className="empty-icon"><Simbolo e={icon} size={34} /></div>
       <p>{text}</p>
       {children}
     </div>
   )
 }
 
-/** Título com destaque: "Como a gente *divide*" deixa "divide" em itálico. */
-export function Titulo({ texto }) {
-  if (typeof texto !== 'string' || !texto.includes('*')) return texto
-  return texto.split(/\*([^*]+)\*/).map((parte, i) => (i % 2 ? <em key={i} className="destaque">{parte}</em> : parte))
-}
+/** Cor e ícone do assunto da tela aberta (vêm do App). */
+export const Assunto = createContext({ ic: 'home' })
 
-/** Cabeçalho da página. `kicker`: linha pequena acima do título. */
-export function PageHeader({ title, kicker, children }) {
+/** Cabeçalho da tela: a faixa com a cor do assunto, o título e o ícone. `children`: botões da tela. */
+export function PageHeader({ title, voltar, ic, children }) {
+  const assunto = useContext(Assunto)
   return (
-    <div className="page-header">
-      <div className="grow page-titulo">
-        {kicker && <small className="page-kicker">{kicker}</small>}
-        <h1>
-          <Titulo texto={title} />
-        </h1>
+    <>
+    <header className={'faixa' + (children || voltar ? ' com-acoes' : '')}>
+      <div className="faixa-dentro">
+        {voltar && (
+          <a href={voltar[0]} className="faixa-voltar">
+            <Icon name="esquerda" size={20} stroke={2.4} /> {voltar[1]}
+          </a>
+        )}
+        <div className="faixa-linha">
+          <h1>{title}</h1>
+          {children ? <div className="faixa-acoes">{children}</div> : <Icon name={ic || assunto.ic} size={44} stroke={1.7} />}
+        </div>
       </div>
-      <div className="page-actions">{children}</div>
-    </div>
+    </header>
+    {assunto.avisos}
+    </>
   )
 }
 
-export function Fab({ onClick, label = 'Adicionar', aberto }) {
+/** Botão da faixa para criar algo próprio daquela tela. */
+export function Novo({ onClick, children }) {
   return (
-    <button className={'fab' + (aberto ? ' aberto' : '')} onClick={onClick} aria-label={label} aria-expanded={aberto === undefined ? undefined : aberto}>
-      <Icon name="plus" size={28} stroke={2.5} />
+    <button type="button" className="faixa-novo" onClick={onClick}>
+      <Icon name="plus" size={20} stroke={2.6} /> {children}
     </button>
   )
 }
@@ -141,7 +154,7 @@ export function Segmented({ options, value, onChange }) {
   return (
     <div className="segmented">
       {options.map(([v, label]) => (
-        <button key={v} className={v === value ? 'on' : ''} onClick={() => onChange(v)}>
+        <button type="button" key={v} className={v === value ? 'on' : ''} aria-pressed={v === value} onClick={() => onChange(v)}>
           {label}
         </button>
       ))}

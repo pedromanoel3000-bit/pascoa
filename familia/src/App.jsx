@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState } from 'react'
 import { byId, familyCode, joinFamily, list, resetAll, save, setMe, useStore, useSyncStatus } from './store.js'
 import { AVATARS, COLORS } from './utils.js'
-import { Avatar, Field } from './ui.jsx'
+import { Assunto, Avatar, Field, PageHeader } from './ui.jsx'
 import { Icon } from './icons.jsx'
 import { toast, Toaster } from './toast.jsx'
 import { refreshPush } from './push.js'
@@ -20,9 +20,11 @@ import Notes from './pages/Notes.jsx'
 import Wishes from './pages/Wishes.jsx'
 import Treino from './pages/Treino.jsx'
 import Magia from './pages/Magia.jsx'
+import { Avisos } from './pages/Avisos.jsx'
+import Anotar from './pages/Anotar.jsx'
 import RadarPagina from './pages/Radar.jsx'
 import Login from './pages/Login.jsx'
-import { AnuncioTela, AnuncioTeste, AvisoAssinatura, TelaBloqueada } from './pages/Assinatura.jsx'
+import { AnuncioTela, TelaBloqueada } from './pages/Assinatura.jsx'
 import { loadConfig, sair, useAuth } from './auth.js'
 import { migrar } from './fotos.jsx'
 import Mural from './pages/Mural.jsx'
@@ -31,83 +33,40 @@ import Settings from './pages/Settings.jsx'
 import Projetos from './pages/Projetos.jsx'
 import { unreadCount } from './pages/Chat.jsx'
 
+// `cor`: a cor do assunto (faixa do topo e ícones), a mesma em todo o app.
 export const PAGES = {
-  home: { label: 'Início', ic: 'home', tint: '#5b4bdb', C: Home },
-  notifications: { label: 'Notificações', ic: 'bell', tint: '#f76b15', C: Notifications },
-  calendar: { label: 'Agenda', ic: 'calendar', tint: '#3e63dd', C: Calendar },
-  lists: { label: 'Listas', ic: 'list', tint: '#12a594', C: Lists },
-  tasks: { label: 'Tarefas', ic: 'tasks', tint: '#46a758', C: Tasks },
-  treino: { label: 'Treino', ic: 'dumbbell', tint: '#e54d2e', C: Treino },
-  chat: { label: 'Chat', ic: 'chat', tint: '#0090ff', C: Chat },
-  mural: { label: 'Mural', ic: 'pin', tint: '#d6409f', C: Mural },
-  meals: { label: 'Refeições', ic: 'meals', tint: '#f76b15', C: Meals },
-  photos: { label: 'Fotos', ic: 'photos', tint: '#d6409f', C: Photos },
-  radar: { label: 'Radar', ic: 'spark', tint: '#8e4ec6', C: RadarPagina, dentro: 'settings' },
-  wishes: { label: 'Desejos', ic: 'gift', tint: '#e5484d', C: Wishes },
-  contacts: { label: 'Contatos', ic: 'contacts', tint: '#8e4ec6', C: Contacts },
-  budget: { label: 'Orçamento', ic: 'budget', tint: '#18794e', C: Budget },
-  locator: { label: 'Localização', ic: 'locator', tint: '#e5484d', C: Locator, dentro: 'settings' },
-  notes: { label: 'Notas', ic: 'notes', tint: '#ad7f00', C: Notes },
-  projetos: { label: 'Projetos', ic: 'projetos', tint: '#5b4bdb', C: Projetos },
-  settings: { label: 'Configurações', ic: 'settings', tint: '#6e6c80', C: Settings },
+  home: { label: 'Início', ic: 'home', cor: 'mais', C: Home },
+  calendar: { label: 'Agenda', ic: 'calendar', cor: 'agenda', C: Calendar },
+  meals: { label: 'Comida', ic: 'meals', cor: 'comida', C: Meals },
+  lists: { label: 'Compras', ic: 'list', cor: 'comida', C: Lists },
+  tasks: { label: 'Tarefas', ic: 'tasks', cor: 'tarefas', C: Tasks },
+  budget: { label: 'Contas', ic: 'budget', cor: 'contas', C: Budget },
+  treino: { label: 'Treino', ic: 'dumbbell', cor: 'agenda', C: Treino },
+  chat: { label: 'Chat', ic: 'chat', cor: 'azul', C: Chat },
+  mural: { label: 'Mural', ic: 'pin', cor: 'comida', C: Mural },
+  photos: { label: 'Fotos', ic: 'photos', cor: 'compras', C: Photos },
+  notes: { label: 'Notas', ic: 'notes', cor: 'compras', C: Notes },
+  contacts: { label: 'Contatos', ic: 'contacts', cor: 'azul', C: Contacts },
+  projetos: { label: 'Projetos', ic: 'projetos', cor: 'contas', C: Projetos },
+  wishes: { label: 'Desejos', ic: 'wishes', cor: 'tarefas', C: Wishes },
+  locator: { label: 'Localização', ic: 'locator', cor: 'comida', C: Locator },
+  settings: { label: 'Configurações', ic: 'ajustes', cor: 'agenda', C: Settings },
+  notifications: { label: 'Notificações', ic: 'bell', cor: 'mais', C: Notifications },
+  radar: { label: 'Radar', ic: 'spark', cor: 'mais', C: RadarPagina },
 }
-// Para quem tem um plano de dieta, a aba Refeições vira Dieta (mesmo lugar e mesmo endereço, #meals).
-const PAGES_DIETA = { ...PAGES, meals: { ...PAGES.meals, label: 'Dieta', C: Dieta } }
-const BOTTOM = ['home', 'calendar', 'tasks', 'lists']
-// Menu de baixo: nomes curtos; "Mercado" abre direto a lista de compras.
-const NAV = {
-  home: { rotulo: 'Hoje', href: '#home' },
-  calendar: { rotulo: 'Semana', href: '#calendar' },
-  tasks: { rotulo: 'Tarefas', href: '#tasks' },
-  lists: { rotulo: 'Mercado', href: '#lists/new' },
-}
-// O + do meio: criar qualquer coisa.
-const CRIAR = [
-  ['#calendar/new', 'calendar', 'Evento', '#3e63dd'],
-  ['#tasks/new', 'tasks', 'Tarefa', '#5e6b3a'],
-  ['#lists/new', 'list', 'Compra', '#12a594'],
-  ['#budget/new', 'budget', 'Gasto', '#18794e'],
-  ['#notes/new', 'notes', 'Nota', '#ad7f00'],
-  ['#projetos/new', 'projetos', 'Projeto', '#a84a26'],
+// Para quem tem um plano de dieta, Comida abre a dieta (mesmo lugar e mesmo endereço, #meals).
+const PAGES_DIETA = { ...PAGES, meals: { ...PAGES.meals, C: Dieta } }
+const MAIS = { label: 'Mais', ic: 'mais', cor: 'mais' }
+// Menu de baixo: [tela, telas que acendem esse item]. O + fica no meio; o resto acende "Mais".
+const MENU = [
+  ['home', ['home']],
+  ['calendar', ['calendar']],
+  ['meals', ['meals', 'lists']],
+  ['more', null],
 ]
-function Criar({ onClose, onMagia }) {
-  useEffect(() => {
-    const k = (e) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', k)
-    return () => window.removeEventListener('keydown', k)
-  }, [onClose])
-  return (
-    <>
-      <div className="criar-fundo" onClick={onClose} />
-      <div className="criar" role="dialog" aria-label="Criar">
-        <div className="criar-grade">
-          {CRIAR.map(([href, ic, rotulo, cor]) => (
-            <a key={href} href={href} className="criar-op" style={{ '--t': cor }} onClick={onClose}>
-              <span className="tile-ic">
-                <Icon name={ic} size={22} />
-              </span>
-              {rotulo}
-            </a>
-          ))}
-        </div>
-        <button
-          type="button"
-          className="criar-magia"
-          onClick={() => {
-            onClose()
-            onMagia()
-          }}
-        >
-          <Icon name="spark" size={20} /> Escrever ou falar: “dentista amanhã às 15h”
-        </button>
-      </div>
-    </>
-  )
-}
-const NOT_IN_MORE = ['notifications'] // fica no sino do topo
-// Telas com `dentro` não aparecem no menu: abrem a partir de outra tela (Radar e Localização, em Configurações).
-const noMenu = ([, p]) => !p.dentro
-const secaoDe = (k) => PAGES[k]?.dentro || k
+const noMenu = (page) => MENU.find(([, telas]) => telas?.includes(page))?.[0] || 'more'
+// O que aparece em Mais (Notificações fica no sino; Radar, dentro de Configurações).
+const EM_MAIS = ['tasks', 'budget', 'treino', 'chat', 'mural', 'photos', 'notes', 'contacts', 'projetos', 'wishes', 'locator', 'settings']
 
 function useHashPage() {
   const get = () => {
@@ -145,16 +104,13 @@ export default function App() {
     return () => window.removeEventListener('hashchange', h)
   }, [])
 
-  // Cor escolhida pela família (Configurações → Cor do app).
-  // Sem cor escolhida, cada visual usa a sua: verde-oliva no visual Casa, roxo no Clássico.
+  // Cor escolhida pela família (Configurações → Cor do visual Clássico). O Aconchego tem uma cor por assunto e não muda.
   useEffect(() => {
     const raiz = document.documentElement.style
     if (brand) {
       raiz.setProperty('--brand', brand)
-      raiz.setProperty('--brand-familia', brand)
     } else {
       raiz.removeProperty('--brand')
-      raiz.removeProperty('--brand-familia')
     }
     if (document.documentElement.dataset.tema === 'classico') document.querySelector('meta[name=theme-color]')?.setAttribute('content', brand || '#5b4bdb')
   }, [brand])
@@ -163,7 +119,7 @@ export default function App() {
   }, [page])
   // Barra mágica: abre pelo ✨, pela barra do Início ou com Ctrl/⌘ + K.
   const [magia, setMagia] = useState(null)
-  const [criando, setCriando] = useState(false) // menu do + do meio aberto
+  const [anotando, setAnotando] = useState(false) // folha do + aberta
   useEffect(() => {
     const abrir = (e) => setMagia({ texto: typeof e.detail === 'string' ? e.detail : '' })
     const tecla = (e) => {
@@ -182,7 +138,7 @@ export default function App() {
   // Fotos antigas, que ficavam dentro dos dados, passam para o armazenamento de fotos (aos poucos, em segundo plano).
   useEffect(() => {
     if (!st.family || !st.me || auth.need) return
-    const t = setTimeout(() => migrar().then((n) => n && toast(`📷 ${n} ${n === 1 ? 'foto otimizada' : 'fotos otimizadas'}`)), 4000)
+    const t = setTimeout(() => migrar().then((n) => n && toast(`${n} ${n === 1 ? 'foto otimizada' : 'fotos otimizadas'}`)), 4000)
     return () => clearTimeout(t)
   }, [st.family, st.me, st.rev, auth.need])
   // Mantém o cadastro de notificações deste aparelho ligado à pessoa certa.
@@ -203,107 +159,86 @@ export default function App() {
   const unread = unreadCount(st)
   const notifCount = unreadNotifs(st)
   const Page = page === 'more' ? More : paginas[page].C
+  const assunto = page === 'more' ? MAIS : paginas[page]
   const famName = byId(st, 'family')?.name || 'Nosso Lar'
+  const contagem = { chat: unread, notifications: notifCount }
+  const abrirMagia = () => setMagia({ texto: '' })
 
   return (
-    <div className="app">
-      <aside className="sidebar">
-        <div className="brand">
-          <img src="/icon.svg" alt="" /> {famName}
-        </div>
-        {Object.entries(paginas).filter(noMenu).map(([k, p]) => (
-          <a key={k} href={'#' + k} className={'side-link' + (secaoDe(page) === k ? ' on' : '')}>
-            <Icon name={p.ic} size={20} /> {p.label}
-            {k === 'chat' && unread > 0 && <b className="badge">{unread}</b>}
-            {k === 'notifications' && notifCount > 0 && <b className="badge">{notifCount}</b>}
-          </a>
-        ))}
-        <SyncBadge />
-      </aside>
-      <main className="content">
-        <div className="topbar">
-          <a href="#more" className="icon-btn topo-menu" aria-label="Todas as telas">
-            <Icon name="menu" />
-          </a>
-          <span className="brand">
-            <img src="/icon.svg" alt="" /> <span className="brand-nome">{famName}</span>
-          </span>
-          <SyncBadge />
-          <button type="button" className="icon-btn magia-btn" onClick={() => setMagia({ texto: '' })} aria-label="Barra mágica: criar ou buscar">
-            <Icon name="spark" />
+    <Assunto.Provider value={{ ...assunto, avisos: <Avisos /> }}>
+      <div className="app" style={{ '--assunto': `var(--${assunto.cor})` }}>
+        <aside className="sidebar">
+          <div className="brand">
+            <img src="/icon.svg" alt="" /> {famName}
+          </div>
+          <button type="button" className="btn primary side-anotar" onClick={() => setAnotando(true)}>
+            <Icon name="plus" size={20} stroke={2.6} /> Anotar
           </button>
-          <a href="#chat" className="icon-btn topo-chat" aria-label={unread ? `Chat: ${unread} ${unread === 1 ? 'mensagem nova' : 'mensagens novas'}` : 'Chat'}>
-            <Icon name="chat" />
-            {unread > 0 && <b className="badge">{unread}</b>}
-          </a>
-          <NotifBell />
-          <a href="#settings">
-            <Avatar member={me} size={32} />
-          </a>
-        </div>
-        <AvisoAssinatura />
-        {page === 'home' && <AnuncioTeste />}
-        <Page key={page} paginas={paginas} />
-      </main>
-      {magia && <Magia paginas={paginas} textoInicial={magia.texto} onClose={() => setMagia(null)} />}
-      <AnuncioTela />
-      <Toaster />
-      <nav className="bottom-nav" aria-label="Menu principal">
-        {BOTTOM.map((k, i) => (
-          <Fragment key={k}>
-            {i === 2 && (
-              <button type="button" className={'nav-criar' + (criando ? ' aberto' : '')} onClick={() => setCriando((c) => !c)} aria-label={criando ? 'Fechar' : 'Criar'} aria-expanded={criando}>
-                <Icon name="plus" size={26} stroke={2.4} />
-              </button>
-            )}
-            <a href={NAV[k].href} className={page === k ? 'on' : ''} aria-current={page === k ? 'page' : undefined}>
-              <span className="nav-ic">
-                <Icon name={PAGES[k].ic} />
-              </span>
-              {NAV[k].rotulo}
-            </a>
-          </Fragment>
-        ))}
-      </nav>
-      {criando && <Criar onClose={() => setCriando(false)} onMagia={() => setMagia({ texto: '' })} />}
-    </div>
-  )
-}
-
-function More({ paginas }) {
-  return (
-    <div className="page">
-      <div className="more-grid">
-        {Object.entries(paginas)
-          .filter(noMenu)
-          .filter(([k]) => !BOTTOM.includes(k) && !NOT_IN_MORE.includes(k))
-          .map(([k, p]) => (
-            <a key={k} href={'#' + k} className="more-tile" style={{ '--t': p.tint }}>
-              <span className="tile-ic">
-                <Icon name={p.ic} size={24} />
-              </span>
-              {p.label}
+          {Object.entries(paginas).filter(([k]) => k !== 'radar').map(([k, p]) => (
+            <a key={k} href={'#' + k} className={'side-link' + (page === k || (k === 'settings' && page === 'radar') ? ' on' : '')} style={{ '--cor': `var(--${p.cor})` }}>
+              <Icon name={p.ic} size={20} /> {p.label}
+              {contagem[k] > 0 && <b className="badge">{contagem[k]}</b>}
             </a>
           ))}
+          <button type="button" className="side-link" onClick={abrirMagia}>
+            <Icon name="lupa" size={20} /> Buscar
+          </button>
+        </aside>
+        <main className={'content tela-' + page}>
+          <Page key={page} paginas={paginas} contagem={contagem} onBuscar={abrirMagia} />
+        </main>
+        {magia && <Magia paginas={paginas} textoInicial={magia.texto} onClose={() => setMagia(null)} />}
+        {anotando && <Anotar tela={page} onClose={() => setAnotando(false)} onFalar={abrirMagia} />}
+        <AnuncioTela />
+        <Toaster />
+        <nav className="bottom-nav" aria-label="Menu principal">
+          {MENU.map(([k], i) => {
+            const p = PAGES[k] || MAIS
+            const on = noMenu(page) === k
+            return (
+              <Fragment key={k}>
+                {i === 2 && (
+                  <button type="button" className="nav-criar" onClick={() => setAnotando(true)} aria-label="Anotar">
+                    <Icon name="plus" size={26} stroke={2.4} />
+                  </button>
+                )}
+                <a href={'#' + k} className={on ? 'on' : ''} aria-current={page === k ? 'page' : undefined}>
+                  <span className="nav-ic">
+                    <Icon name={p.ic} size={26} stroke={on ? 2.3 : 1.9} />
+                    {k === 'more' && unread > 0 && <i className="nav-ponto" aria-label={`${unread} ${unread === 1 ? 'mensagem nova' : 'mensagens novas'}`} />}
+                  </span>
+                  {p.label}
+                </a>
+              </Fragment>
+            )
+          })}
+        </nav>
       </div>
-    </div>
+    </Assunto.Provider>
   )
 }
 
-function SyncBadge() {
-  const s = useSyncStatus()
-  const map = {
-    online: ['●', 'Sincronizado', 'ok'],
-    syncing: ['●', 'Sincronizando…', 'ok'],
-    idle: ['○', 'Conectando…', ''],
-    offline: ['○', 'Sem internet — salvo no aparelho', 'warn'],
-    error: ['○', 'Servidor indisponível — salvo no aparelho', 'warn'],
-  }
-  const [dot, label, cls] = map[s] || map.idle
+function More({ paginas, contagem, onBuscar }) {
   return (
-    <span className={'sync ' + cls} title={label}>
-      {dot} <small>{label}</small>
-    </span>
+    <div className="page">
+      <PageHeader title="Mais">
+        <button type="button" className="faixa-bt" onClick={onBuscar} aria-label="Buscar em tudo">
+          <Icon name="lupa" size={24} />
+        </button>
+        <NotifBell />
+      </PageHeader>
+      <div className="mais-grade">
+        {EM_MAIS.map((k) => (
+          <a key={k} href={'#' + k} style={{ '--cor': `var(--${paginas[k].cor})` }}>
+            <span className="mais-ic">
+              <Icon name={paginas[k].ic} size={28} stroke={1.9} />
+              {contagem[k] > 0 && <b className="badge">{contagem[k]}</b>}
+            </span>
+            {paginas[k].label}
+          </a>
+        ))}
+      </div>
+    </div>
   )
 }
 

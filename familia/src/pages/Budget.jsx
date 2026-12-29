@@ -1,7 +1,11 @@
 import { useState } from 'react'
 import { byId, list, remove, save, useStore } from '../store.js'
 import { fmtDate, money, MONTHS, pad, today } from '../utils.js'
-import { Avatar, Empty, Fab, Field, MemberPicker, Modal, PageHeader, Segmented, useNewIntent } from '../ui.jsx'
+import { Avatar, Empty, Field, Novo, MemberPicker, Modal, PageHeader, Segmented, useNewIntent } from '../ui.jsx'
+import { Icon } from '../icons.jsx'
+import { ehConta } from '../radar.js'
+import { TaskForm } from './Tasks.jsx'
+import { LinhaDoDia, linhaDeTarefa } from './Dia.jsx'
 import { CampoProjeto } from './Projetos.jsx'
 
 const CATS = ['Mercado', 'Casa', 'Contas', 'Transporte', 'Saúde', 'Escola', 'Lazer', 'Roupas', 'Salário', 'Outros']
@@ -29,35 +33,36 @@ export default function Budget() {
 
   return (
     <div className="page">
-      <PageHeader kicker="Orçamento" title="As contas da *casa*" />
+      <PageHeader title="Contas">
+        <Novo onClick={() => setEditing({})}>Gasto</Novo>
+      </PageHeader>
+      <APagar />
       <div className="cal-nav">
         <button className="icon-btn" onClick={() => shift(-1)} aria-label="Mês anterior">
-          ‹
+          <Icon name="esquerda" size={20} />
         </button>
         <h2>
           {MONTHS[m - 1]} {y}
         </h2>
         <button className="icon-btn" onClick={() => shift(1)} aria-label="Próximo mês">
-          ›
+          <Icon name="direita" size={20} />
         </button>
       </div>
-      <div className="budget-sum">
-        <div className="card">
-          <small>Entradas</small>
-          <b className="pos">{money(income)}</b>
+      <section className="card saldo">
+        <span>{income - spent >= 0 ? 'Sobrou' : 'Passou'}</span>
+        <b>{money(Math.abs(income - spent))}</b>
+        <div>
+          <span>
+            Entrou <strong>{money(income)}</strong>
+          </span>
+          <span>
+            Gastou <strong>{money(spent)}</strong>
+          </span>
         </div>
-        <div className="card">
-          <small>Gastos</small>
-          <b className="neg">{money(spent)}</b>
-        </div>
-        <div className="card">
-          <small>Saldo</small>
-          <b className={income - spent >= 0 ? 'pos' : 'neg'}>{money(income - spent)}</b>
-        </div>
-      </div>
+      </section>
       {byCat.length > 0 && (
         <div className="card">
-          <h3>Gastos por categoria</h3>
+          <h2>Onde foi</h2>
           {byCat.map(([c, v]) => (
             <div key={c} className="bar-row">
               <span>{c}</span>
@@ -69,25 +74,46 @@ export default function Budget() {
           ))}
         </div>
       )}
-      <h3 className="section-title">Lançamentos</h3>
-      {entries.length === 0 && <Empty icon="💰" text="Nenhum lançamento neste mês." />}
-      {entries.map((e) => (
-        <button key={e.id} className="card event-row" onClick={() => setEditing(e)}>
-          <Avatar member={byId(st, e.member || e.createdBy)} size={30} />
-          <div className="grow">
-            <b>{e.title}</b>
-            <div className="muted small">
-              {fmtDate(e.date)} · {e.category}
-            </div>
-          </div>
-          <b className={e.kind === 'in' ? 'pos' : 'neg'}>
-            {e.kind === 'in' ? '+' : '−'} {money(e.amount)}
-          </b>
-        </button>
-      ))}
-      <Fab onClick={() => setEditing({})} label="Novo lançamento" />
+      {entries.length === 0 && <Empty icon="💰" text="Nenhum gasto neste mês." />}
+      {entries.length > 0 && (
+        <section className="card lista">
+          {entries.map((e) => (
+            <button key={e.id} type="button" className="lanc" onClick={() => setEditing(e)}>
+              <Avatar member={byId(st, e.member || e.createdBy)} size={36} />
+              <div className="grow">
+                <b>{e.title}</b>
+                <div className="muted small">
+                  {fmtDate(e.date, { day: 'numeric', month: 'short' })}, {e.category.toLowerCase()}
+                </div>
+              </div>
+              <b className={e.kind === 'in' ? 'pos' : 'neg'}>
+                {e.kind === 'in' ? '+' : '−'} {money(e.amount)}
+              </b>
+            </button>
+          ))}
+        </section>
+      )}
       {editing && <EntryForm initial={editing} onClose={() => setEditing(null)} />}
     </div>
+  )
+}
+
+// As contas para pagar são tarefas ("Pagar a luz"): marcar aqui conclui a tarefa.
+function APagar() {
+  const st = useStore()
+  const [aberta, setAberta] = useState(null)
+  const contas = list(st, 'task')
+    .filter((t) => !t.done && ehConta(t))
+    .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'))
+  if (!contas.length) return null
+  return (
+    <section className="card dia-lista a-pagar">
+      <h2>Para pagar</h2>
+      {contas.map((t) => (
+        <LinhaDoDia key={t.id} comData l={linhaDeTarefa(t, st.me)} onAbrir={() => setAberta(t)} />
+      ))}
+      {aberta && <TaskForm initial={aberta} onClose={() => setAberta(null)} />}
+    </section>
   )
 }
 
@@ -96,7 +122,7 @@ export function EntryForm({ initial, onClose }) {
   const [e, setE] = useState({ kind: 'out', title: '', amount: '', date: today(), category: 'Mercado', member: st.me, ...initial })
   const set = (k) => (ev) => setE({ ...e, [k]: ev.target.value })
   return (
-    <Modal title={e.id ? 'Editar lançamento' : 'Novo lançamento'} onClose={onClose}>
+    <Modal title={e.id ? e.kind === 'in' ? 'Editar entrada' : 'Editar gasto' : e.kind === 'in' ? 'Nova entrada' : 'Novo gasto'} onClose={onClose}>
       <form
         className="form"
         onSubmit={(ev) => {

@@ -8,7 +8,20 @@ import PushSettings, { ServerWarning } from './PushSettings.jsx'
 import { ImportarDieta } from './Dieta.jsx'
 import { ehPlano } from '../dieta.js'
 import Conta from './Conta.jsx'
+import Personalizar from './Personalizar.jsx'
+import { useAuth } from '../auth.js'
 import { Icon } from '../icons.jsx'
+
+function Grupo({ ic, titulo, aberto = false, children }) {
+  return (
+    <details className="card dobra grupo-config" open={aberto || undefined}>
+      <summary>
+        <Icon name={ic} /> <b className="grow">{titulo}</b>
+      </summary>
+      <div className="grupo-corpo">{children}</div>
+    </details>
+  )
+}
 
 export default function Settings() {
   const st = useStore()
@@ -18,7 +31,10 @@ export default function Settings() {
   const [plano, setPlano] = useState(null) // texto de um plano de dieta escolhido em Restaurar backup
   const [tema, setTema] = useState(temaAtual)
   const [famName, setFamName] = useState(family?.name || '')
-  const invite = `${location.origin}/  —  código: ${st.family}`
+  const [personalizando, setPersonalizando] = useState(false)
+  const { billing } = useAuth()
+  const contaAberta = !!billing && !['ativa', 'desligada', 'cortesia'].includes(billing.estado) // quem veio de “Ver planos” já encontra os planos
+  const pendentes = Object.keys(getState().pending).length
 
   const share = async () => {
     const text = `Entre na nossa família no Nosso Lar!\nAbra ${location.origin} e use o código ${st.family}`
@@ -55,44 +71,42 @@ export default function Settings() {
       <PageHeader title="Configurações" />
       <ServerWarning />
 
-      <div className="config-atalhos">
-        <a href="#radar" className="more-tile" style={{ '--t': '#8e4ec6' }}>
-          <span className="tile-ic">
-            <Icon name="spark" size={24} />
-          </span>
-          Radar
-        </a>
-        <a href="#locator" className="more-tile" style={{ '--t': '#e5484d' }}>
-          <span className="tile-ic">
-            <Icon name="locator" size={24} />
-          </span>
-          Localização
-        </a>
-      </div>
-
-      <div className="card form">
-        <Field label="Nome da família">
-          <input value={famName} onChange={(e) => setFamName(e.target.value)} onBlur={() => famName.trim() && famName.trim() !== family?.name && save('family', { ...family, id: 'family', name: famName.trim() })} />
-        </Field>
-        <Field label="Cor do app (muda para todos da família)">
-          <div className="emoji-row">
-            {COLORS.map((c) => (
-              <button
-                type="button"
-                key={c}
-                className={'swatch' + ((family?.color || COLORS[0]) === c ? ' on' : '')}
-                style={{ background: c }}
-                onClick={() => save('family', { ...family, id: 'family', color: c })}
-                aria-label={'Cor ' + c}
-              />
-            ))}
+      <section className="card lista">
+        <h2>Família</h2>
+      {members.map((m) => (
+        <button key={m.id} type="button" className="lanc" onClick={() => setEditing(m)}>
+          <Avatar member={m} size={44} />
+          <div className="grow">
+            <b>{m.name}</b>
+            {(m.id === st.me || m.birthday) && <div className="muted small">{m.id === st.me ? 'Você' : `Aniversário ${m.birthday.split('-').reverse().slice(0, 2).join('/')}`}</div>}
           </div>
-        </Field>
-      </div>
+          <Icon name="editar" size={20} />
+        </button>
+      ))}
+      <button className="btn ghost" onClick={() => setEditing({})}>
+        <Icon name="plus" size={18} /> Adicionar pessoa
+      </button>
+      </section>
 
-      <div className="card">
-        <h3>Aparência</h3>
-        <p className="muted small">Vale só para este aparelho.</p>
+      <div className="grupos">
+        <Grupo ic="enviar" titulo="Convidar alguém">
+          <p className="muted small">Quem abrir o app e digitar este código entra na família. Trate como uma senha.</p>
+        <div className="code">{st.family}</div>
+        <button className="btn primary" onClick={share}>
+          Enviar convite
+        </button>
+        </Grupo>
+        <button type="button" className="card grupo-link" onClick={() => setPersonalizando(true)}>
+          <Icon name="home" /> <b className="grow">Personalizar o Início</b> <Icon name="direita" size={18} />
+        </button>
+        <Grupo ic="bell" titulo="Notificações">
+          <PushSettings />
+        </Grupo>
+        <a href="#radar" className="card grupo-link">
+          <Icon name="spark" /> <b className="grow">Radar</b> <Icon name="direita" size={18} />
+        </a>
+        <Grupo ic="photos" titulo="Aparência">
+          <p className="muted small">Vale só para este aparelho.</p>
         <div className="temas">
           {TEMAS.map((t) => (
             <button type="button" key={t.id} className={'tema-op' + (tema === t.id ? ' on' : '')} aria-pressed={tema === t.id} onClick={() => setTema(aplicarTema(t.id))}>
@@ -106,39 +120,31 @@ export default function Settings() {
             </button>
           ))}
         </div>
-      </div>
-
-      <div className="card">
-        <h3>Convidar</h3>
-        <p className="muted small">Quem abrir o app e digitar este código entra na família. Trate como uma senha.</p>
-        <div className="code">{st.family}</div>
-        <p className="muted small">{invite}</p>
-        <button className="btn primary" onClick={share}>
-          Enviar convite
-        </button>
-      </div>
-
-      <Conta />
-
-      <PushSettings />
-
-      <h3 className="section-title">Membros</h3>
-      {members.map((m) => (
-        <button key={m.id} className="card event-row" onClick={() => setEditing(m)}>
-          <Avatar member={m} />
-          <div className="grow">
-            <b>{m.name}</b> {m.id === st.me && <span className="muted small">(você)</span>}
-            <div className="muted small">{m.birthday ? `🎂 ${m.birthday.split('-').reverse().join('/')}` : ''}</div>
+          {tema === 'classico' && (
+        <Field label="Cor (muda para todos da família)">
+          <div className="emoji-row">
+            {COLORS.map((c) => (
+              <button
+                type="button"
+                key={c}
+                className={'swatch' + ((family?.color || COLORS[0]) === c ? ' on' : '')}
+                style={{ background: c }}
+                onClick={() => save('family', { ...family, id: 'family', color: c })}
+                aria-label={'Cor ' + c}
+              />
+            ))}
           </div>
-          ✏️
-        </button>
-      ))}
-      <button className="btn ghost" onClick={() => setEditing({})}>
-        + Adicionar membro (ex.: criança sem celular)
-      </button>
-
-      <h3 className="section-title">Aparelho</h3>
-      <div className="card stack">
+        </Field>
+          )}
+        </Grupo>
+        <Grupo ic="cadeado" titulo="Conta e segurança" aberto={contaAberta}>
+          <Conta />
+        </Grupo>
+        <Grupo ic="ajustes" titulo="Família e aparelho">
+        <Field label="Nome da família">
+          <input value={famName} onChange={(e) => setFamName(e.target.value)} onBlur={() => famName.trim() && famName.trim() !== family?.name && save('family', { ...family, id: 'family', name: famName.trim() })} />
+        </Field>
+        <div className="stack">
         <button className="btn ghost" onClick={() => setMe(null)}>
           Trocar de usuário neste aparelho
         </button>
@@ -160,10 +166,11 @@ export default function Settings() {
         >
           Sair da família neste aparelho
         </button>
+        </div>
+        {pendentes > 0 && <p className="muted small center">{pendentes === 1 ? '1 mudança esperando internet' : `${pendentes} mudanças esperando internet`}</p>}
+        </Grupo>
       </div>
-      <p className="muted small center">
-        {Object.keys(getState().pending).length} alteração(ões) aguardando envio
-      </p>
+      {personalizando && <Personalizar onClose={() => setPersonalizando(false)} />}
       {editing && <MemberForm initial={editing} onClose={() => setEditing(null)} />}
       {plano && <ImportarDieta texto={plano} onClose={() => setPlano(null)} />}
     </div>
@@ -201,7 +208,7 @@ function MemberForm({ initial, onClose }) {
             ))}
           </div>
         </Field>
-        <Field label="Avatar">
+        <Field label="Rosto (aparece na janela da casa)">
           <div className="emoji-row">
             {AVATARS.map((a) => (
               <button type="button" key={a} className={'emoji' + (m.emoji === a && !m.photo ? ' on' : '')} onClick={() => setM({ ...m, emoji: a, photo: null })}>
@@ -209,7 +216,7 @@ function MemberForm({ initial, onClose }) {
               </button>
             ))}
             <label className="emoji">
-              📷
+              <Icon name="photos" size={22} />
               <input type="file" accept="image/*" hidden onChange={photo} />
             </label>
           </div>

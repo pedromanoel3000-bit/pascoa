@@ -147,7 +147,7 @@ function CustomRule({ rule: r, anchor, onChange }) {
         </label>
       </div>
 
-      <p className="rule-summary">🔁 {describeRepeat({ repeat: 'custom', rule: r }, anchor)}</p>
+      <p className="rule-summary">{describeRepeat({ repeat: 'custom', rule: r }, anchor)}</p>
     </div>
   )
 }
