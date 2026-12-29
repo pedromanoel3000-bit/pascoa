@@ -32,6 +32,7 @@ export const MAX_ATALHOS = 10
 // O Início é sempre a casa, o dia de hoje e os quatro blocos. Estes são os extras, que vêm desligados.
 // id → [nome, o que é]
 export const SECOES = {
+  luzes: ['Luzes', 'Apagar tudo e acender ou apagar cada luz'],
   tarefas: ['Suas tarefas', 'O que está com você, para marcar como feito'],
   radar: ['Radar', 'O que merece atenção'],
   semana: ['Semana', 'Os próximos 7 dias'],

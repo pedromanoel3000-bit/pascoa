@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { useStore } from '../store.js'
+import { byId, getState, save, useStore } from '../store.js'
 import { api } from '../auth.js'
 import { Field, Modal, PageHeader, useMembers } from '../ui.jsx'
 import { Icon } from '../icons.jsx'
 import { toast, vibrate } from '../toast.jsx'
+import { lerInicio } from '../inicio.js'
+import { idInicio } from './Personalizar.jsx'
 
 // Luzes da casa, pelo app Smart Life ou Tuya. Quem fala com a Tuya é o servidor (luzes.js); aqui só ficam os botões.
 
@@ -30,19 +32,29 @@ const usePedir = () => {
   return (acao, dados) => api(acao, { family, ...dados }, 'POST', '/api/luzes/')
 }
 
-export default function Luzes() {
+// O último estado visto, para a tela já abrir com as luzes enquanto a resposta nova não chega.
+let guardado = { family: '', d: null }
+
+/** As luzes da casa. `inicio`: no Início a leitura pode ser de até 2 minutos atrás, para poupar o uso grátis da Tuya. */
+function useLuzes({ inicio = false } = {}) {
   const pedir = usePedir()
-  const [d, setD] = useState(null)
+  const { family } = useStore()
+  const [d, porD] = useState(guardado.family === family ? guardado.d : null)
   const [erro, setErro] = useState('')
   const [indo, setIndo] = useState(() => new Set()) // luzes esperando resposta
-  const [ajustando, setAjustando] = useState(false)
   const ultimo = useRef(0)
+  const setD = (novo) =>
+    porD((antes) => {
+      const v = typeof novo === 'function' ? novo(antes) : novo
+      guardado = { family, d: v }
+      return v
+    })
 
   const carregar = async (novo = false) => {
     const n = ++ultimo.current
     setErro('')
     try {
-      const r = await pedir('ver', { novo })
+      const r = await pedir('ver', { novo, inicio })
       if (n === ultimo.current) setD(r)
     } catch (e) {
       if (n === ultimo.current) setErro(explicar(e))
@@ -78,7 +90,80 @@ export default function Luzes() {
   }
 
   const luzes = d?.luzes?.filter((l) => l.usar) || []
-  const acesas = luzes.filter((l) => l.acesa && l.online)
+  const ligaveis = luzes.filter((l) => l.online)
+  const n = ligaveis.filter((l) => l.acesa).length
+  return {
+    d, setD, erro, carregar, mudar, indo, luzes, n,
+    resumo: n === 0 ? 'Tudo apagado' : n === 1 ? '1 luz acesa' : `${n} luzes acesas`,
+    // Manda apagar todas, e não só as que parecem acesas: alguém pode ter acendido uma na parede agora há pouco.
+    apagarTudo: () => mudar(ligaveis, false),
+    apagando: !ligaveis.length || ligaveis.every((l) => indo.has(l.id)),
+  }
+}
+
+/** Mostrar (ou tirar) as luzes no Início desta pessoa. */
+function mostrarNoInicio(sim) {
+  const st = getState()
+  const id = idInicio(st.me)
+  const antes = byId(st, id)
+  const pref = lerInicio(antes)
+  // Ao entrar, fica em primeiro lugar, logo depois dos quatro blocos.
+  const secoes = sim ? ['luzes', ...pref.secoes.filter((s) => s !== 'luzes')] : pref.secoes
+  save('inicioPref', { ...antes, id, ...pref, secoes, ocultas: sim ? pref.ocultas.filter((s) => s !== 'luzes') : [...pref.ocultas, 'luzes'] })
+}
+
+const NO_WIDGET = 6
+/** As luzes no Início: apagar tudo e tocar em cada uma, sem abrir outra tela. */
+export function LuzesNoInicio() {
+  const { d, erro, mudar, indo, luzes, n, resumo, apagarTudo, apagando } = useLuzes({ inicio: true })
+  if (d?.ligada && !d.pode) return null
+  if (d && !d.ligada && !d.dono) return null
+  return (
+    <section className="card luz-w">
+      <a href="#luzes" className="luz-w-topo">
+        <span className={'bola' + (n ? '' : ' luz-off')} style={{ '--cor': 'var(--comida)' }}>
+          <Icon name="luz" size={24} />
+        </span>
+        <span className="grow">
+          <h2>Luzes</h2>
+          <small className="muted">{d?.pode ? resumo : erro ? 'Sem resposta agora' : d ? 'Toque para ligar os interruptores' : 'Procurando…'}</small>
+        </span>
+        <Icon name="direita" size={20} stroke={2.6} />
+      </a>
+      {erro && <p className="muted small">{erro}</p>}
+      {luzes.length > 0 && (
+        <>
+          <button type="button" className={'btn big ' + (n ? 'primary' : 'ghost')} disabled={apagando} onClick={apagarTudo}>
+            Apagar tudo
+          </button>
+          <div className="luz-w-grade">
+            {luzes.slice(0, NO_WIDGET).map((l) => (
+              <button type="button" key={l.id} className={l.acesa && l.online ? 'on' : ''} aria-pressed={l.acesa && l.online} disabled={!l.online || indo.has(l.id)} onClick={() => mudar([l], !l.acesa)}>
+                <Icon name="luz" size={20} />
+                <span>
+                  {l.nome}
+                  <small>{!l.online ? 'Sem conexão' : l.acesa ? 'Acesa' : 'Apagada'}</small>
+                </span>
+              </button>
+            ))}
+          </div>
+          {luzes.length > NO_WIDGET && (
+            <a href="#luzes" className="link centro">
+              Ver as {luzes.length} luzes
+            </a>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
+export default function Luzes() {
+  const { d, setD, erro, carregar, mudar, indo, luzes, n, resumo, apagarTudo, apagando } = useLuzes()
+  const [ajustando, setAjustando] = useState(false)
+  const [widget, setWidget] = useState(false)
+  const st = useStore()
+  const noInicio = !lerInicio(byId(st, idInicio(st.me))).ocultas.includes('luzes')
   return (
     <div className="page">
       <PageHeader title="Luzes" />
@@ -97,8 +182,8 @@ export default function Luzes() {
         <>
           {luzes.length > 0 && (
             <section className="card luz-resumo">
-              <h2>{acesas.length === 0 ? 'Tudo apagado' : acesas.length === 1 ? '1 luz acesa' : `${acesas.length} luzes acesas`}</h2>
-              <button type="button" className="btn primary big" disabled={!acesas.length || acesas.every((l) => indo.has(l.id))} onClick={() => mudar(acesas, false)}>
+              <h2>{resumo}</h2>
+              <button type="button" className={'btn big ' + (n ? 'primary' : 'ghost')} disabled={apagando} onClick={apagarTudo}>
                 Apagar tudo
               </button>
             </section>
@@ -116,6 +201,16 @@ export default function Luzes() {
               <input type="checkbox" role="switch" className="switch" checked={l.acesa && l.online} disabled={!l.online || indo.has(l.id)} onChange={() => mudar([l], !l.acesa)} />
             </label>
           ))}
+          <label className="card check linha-chave">
+            <span className="grow">Mostrar as luzes no Início</span>
+            <input type="checkbox" role="switch" className="switch" checked={noInicio} onChange={() => mostrarNoInicio(!noInicio)} />
+          </label>
+          {luzes.length > 0 && (
+            <button type="button" className="card check linha-chave luz-abrir" onClick={() => setWidget(true)}>
+              <span className="grow">Botões na tela do celular</span>
+              <Icon name="direita" size={20} stroke={2.6} />
+            </button>
+          )}
           <div className="row">
             <button type="button" className="btn ghost" onClick={() => carregar(true)}>
               Atualizar
@@ -128,8 +223,126 @@ export default function Luzes() {
           </div>
         </>
       )}
+      {widget && <Widget luzes={luzes} onClose={() => setWidget(false)} />}
       {ajustando && d?.pode && <Ajustar d={d} onMudou={setD} onClose={() => setAjustando(false)} />}
     </div>
+  )
+}
+
+// O segredo dos links fica só neste aparelho (o servidor guarda apenas o hash), para dar para copiar os outros botões depois.
+const chaveLink = (st) => `nosso-lar-luz-link-${st.family}-${st.me}`
+const lerLink = (st) => {
+  try {
+    return localStorage.getItem(chaveLink(st)) || ''
+  } catch {
+    return ''
+  }
+}
+const guardarLink = (st, v) => {
+  try {
+    v ? localStorage.setItem(chaveLink(st), v) : localStorage.removeItem(chaveLink(st))
+  } catch {
+    // sem armazenamento: os links valem enquanto a janela estiver aberta
+  }
+}
+const LOJA = 'https://play.google.com/store/apps/details?id=ch.rmy.android.http_shortcuts'
+
+/** Botões das luzes na tela principal: no iPhone, pelo app Atalhos; no Android, pelo app HTTP Shortcuts. */
+function Widget({ luzes, onClose }) {
+  const st = useStore()
+  const pedir = usePedir()
+  const [segredo, setSegredo] = useState(() => lerLink(st))
+  const [cel, setCel] = useState(/android/i.test(navigator.userAgent) ? 'android' : 'iphone')
+  const [indo, setIndo] = useState(false)
+  const link = (qual) => `${location.origin}/api/luz/${segredo}/${qual}`
+  const criar = async (cancelar = false) => {
+    setIndo(true)
+    try {
+      const r = await pedir('atalhos', { cancelar })
+      guardarLink(st, r.segredo)
+      setSegredo(r.segredo || '')
+      if (cancelar) toast('Os botões do celular foram cancelados')
+    } catch (e) {
+      toast(explicar(e))
+    }
+    setIndo(false)
+  }
+  const copiar = async (nome, qual) => {
+    try {
+      await navigator.clipboard.writeText(link(qual))
+      toast(`Link copiado: ${nome}`)
+    } catch {
+      prompt('Copie o link:', link(qual))
+    }
+  }
+  return (
+    <Modal title="Botões na tela do celular" onClose={onClose}>
+      <div className="form">
+        {!segredo ? (
+          <>
+            <p>Coloque na tela principal do celular um botão para apagar tudo e um para cada luz, sem abrir o app.</p>
+            <p className="muted">Faça isto no próprio celular. Cada pessoa cria os seus. Se você já tinha criado em outro aparelho, os botões de lá param de funcionar.</p>
+            <button type="button" className="btn primary big" disabled={indo} onClick={() => criar()}>
+              Criar os meus botões
+            </button>
+          </>
+        ) : (
+          <>
+            <div className="segmented" role="group" aria-label="Celular">
+              {[['iphone', 'iPhone'], ['android', 'Android']].map(([v, nome]) => (
+                <button type="button" key={v} className={cel === v ? 'on' : ''} aria-pressed={cel === v} onClick={() => setCel(v)}>
+                  {nome}
+                </button>
+              ))}
+            </div>
+            {cel === 'android' ? (
+              <>
+                <ol className="corrida-passos">
+                  <li>
+                    Instale o app grátis{' '}
+                    <a href={LOJA} target="_blank" rel="noreferrer">
+                      HTTP Shortcuts
+                    </a>
+                    .
+                  </li>
+                  <li>
+                    Volte aqui, toque em <b>Levar os botões</b> e confirme a importação.
+                  </li>
+                  <li>Na tela principal, segure o dedo num espaço vazio, abra os widgets e procure HTTP Shortcuts.</li>
+                  <li>Arraste o widget, escolha “Apagar tudo” ou uma luz. Repita para os outros.</li>
+                </ol>
+                <a className="btn primary big" href={`http-shortcuts://import?url=${encodeURIComponent(link('android.json'))}`}>
+                  Levar os botões
+                </a>
+              </>
+            ) : (
+              <>
+                <ol className="corrida-passos">
+                  <li>Copie abaixo o link de um botão.</li>
+                  <li>
+                    Abra o app <b>Atalhos</b>, toque em <b>+</b> e adicione a ação <b>Obter conteúdo de URL</b>. Cole o link no campo URL.
+                  </li>
+                  <li>Dê um nome ao atalho, como “Apagar tudo”, e toque em OK. Repita para cada luz que quiser.</li>
+                  <li>Na tela principal, segure o dedo num espaço vazio, adicione um widget e escolha Atalhos.</li>
+                </ol>
+                {[{ nome: 'Apagar tudo', curto: 'apagar-tudo' }, ...luzes].map((l) => (
+                  <div key={l.curto} className="luz-item">
+                    <b className="grow">{l.nome}</b>
+                    <button type="button" className="btn ghost" aria-label={`Copiar o link: ${l.nome}`} onClick={() => copiar(l.nome, l.curto)}>
+                      Copiar link
+                    </button>
+                  </div>
+                ))}
+              </>
+            )}
+            <p className="muted small">Quem tiver um destes links consegue mexer nas luzes. Não mande para ninguém. Se perder o celular, cancele aqui.</p>
+            <button type="button" className="btn ghost" disabled={indo} onClick={() => confirm('Cancelar os seus botões? Os que estão na tela do celular param de funcionar.') && criar(true)}>
+              Cancelar os meus botões
+            </button>
+          </>
+        )}
+      </div>
+    </Modal>
   )
 }
 

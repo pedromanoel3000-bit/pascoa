@@ -15,7 +15,7 @@ import { privacidadeHtml, termosHtml } from './legal.js'
 import { landingHtml } from './landing.js'
 import { ajustarEscrita, podeVer, redigir } from './src/privacidade.js'
 import { createFotos, hashDe, idValido, MAX_ARQUIVO, tipoDe } from './fotos-server.js'
-import { AuthError, createAuth, createMailer, jwksFetcher } from './auth.js'
+import { AuthError, createAuth, createLimiter, createMailer, jwksFetcher } from './auth.js'
 import { AsaasError, createAsaas } from './asaas.js'
 import { createLuzes, LuzError } from './luzes.js'
 import { createBilling, LEITURA_MS, PLANOS, TESTE_DIAS } from './billing.js'
@@ -279,7 +279,7 @@ const billing = createBilling({
 
 const notifier = createNotifier({ families, loadFamily, putItem, getConfig, setConfig, familiesWithPush })
 
-const luzes = createLuzes({ read: getConfig, write: putConfig, centrais: env('TUYA_URL') ? [env('TUYA_URL')] : undefined }) // TUYA_URL existe só para testes
+const luzes = createLuzes({ read: getConfig, write: putConfig, acesso: authSvc.acesso, centrais: env('TUYA_URL') ? [env('TUYA_URL')] : undefined }) // TUYA_URL existe só para testes
 
 // ---------- HTTP ----------
 function readBody(req, max = MAX_BODY) {
@@ -754,6 +754,33 @@ async function handleLuzes(req, res, acao) {
   }
 }
 
+// Botões na tela principal do celular: /api/luz/<segredo>/<qual>. O segredo do link faz o papel da conta.
+const limiteLuz = createLimiter()
+setInterval(() => limiteLuz.sweep(), 3600_000).unref()
+const FALA_LUZ = { link: 'Este link não vale mais. Crie outro no Nosso Lar, em Luzes.', luz: 'Essa luz não está mais no Nosso Lar.', sem_permissao: 'Você não tem mais permissão para mexer nas luzes.', assinatura: 'A assinatura do Nosso Lar está vencida.', vencida: 'O período grátis da Tuya terminou.', cota: 'O limite grátis da Tuya deste mês acabou.' }
+async function handleLinkLuz(req, res, caminho) {
+  const dizer = (status, texto) => {
+    res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' })
+    res.end(texto)
+  }
+  if (!limiteLuz.hit(clientIp(req), 120, 10 * 60_000)) return dizer(429, 'Muitos toques seguidos. Espere um pouco.')
+  const [segredo, qual] = caminho.split('/')
+  try {
+    if (qual === 'android.json' && req.method === 'GET') {
+      const host = req.headers.host || ''
+      return json(res, 200, await luzes.paraAndroid(segredo, APP_URL || `${String(req.headers['x-forwarded-proto'] || 'http').split(',')[0]}://${host}`))
+    }
+    // Abrir o link num navegador não mexe na luz: só os botões (POST, ou o app Atalhos do iPhone, que não pede uma página).
+    if (req.method !== 'POST' && (req.method !== 'GET' || /text\/html/.test(req.headers.accept || ''))) return dizer(200, 'Este link é de um botão das luzes. Cole ele no app Atalhos; aberto aqui, não faz nada.')
+    dizer(200, await luzes.tocar(segredo, qual, async (key) => {
+      if (billing.enabled && (await billing.avaliar(key))?.est.estado === 'bloqueada') throw new LuzError('assinatura', 402)
+    }))
+  } catch (err) {
+    if (!(err instanceof LuzError)) throw err
+    dizer(err.status, FALA_LUZ[err.code] || 'Não deu certo agora. Tente de novo.')
+  }
+}
+
 async function handlePush(req, res, action) {
   if (action === 'key') {
     try {
@@ -845,6 +872,7 @@ http
     if (url.startsWith('/api/foto/')) return handleFoto(req, res, url.slice(10)).catch(() => json(res, 500, { error: 'server error' }))
     if (url.startsWith('/api/auth/')) return handleAuth(req, res, url.slice(10)).catch(() => json(res, 500, { error: 'server error' }))
     if (url.startsWith('/api/push/')) return handlePush(req, res, url.slice(10)).catch(() => json(res, 500, { error: 'server error' }))
+    if (url.startsWith('/api/luz/')) return handleLinkLuz(req, res, url.slice(9)).catch(() => json(res, 500, { error: 'server error' }))
     if (url.startsWith('/api/luzes/') && req.method === 'POST') return handleLuzes(req, res, url.slice(11)).catch(() => json(res, 500, { error: 'server error' }))
     if (url === '/api/receita' && req.method === 'POST') return handleReceita(req, res).catch(() => json(res, 500, { error: 'server error' }))
     if ((url === '/comecar' || url === '/comecar/') && (req.method === 'GET' || req.method === 'HEAD')) {
