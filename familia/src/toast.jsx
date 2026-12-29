@@ -6,14 +6,14 @@ let timer
 const listeners = new Set()
 const emit = () => listeners.forEach((l) => l())
 
-export function toast(text, action) {
+export function toast(text, action, ms = action ? 5000 : 2500) {
   clearTimeout(timer)
   current = { text, action, id: Date.now() }
   emit()
   timer = setTimeout(() => {
     current = null
     emit()
-  }, action ? 5000 : 2500)
+  }, ms)
 }
 
 export function vibrate(ms = 12) {

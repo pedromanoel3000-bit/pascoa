@@ -81,8 +81,7 @@ p { margin: 0; }
 input, select, textarea { background: var(--campo); border: 0; border-radius: 18px; min-height: 52px; padding: 12px 16px; font-size: 1.0625rem; }
 .card input, .card select, .card textarea { background: var(--campo); }
 input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
-input[type='checkbox']:not(.switch) { appearance: none; -webkit-appearance: none; width: 32px; height: 32px; min-height: 0; padding: 0; border-radius: 50%; border: 3px solid color-mix(in srgb, var(--assunto, var(--comida)) 82%, var(--text)); background: transparent center / 18px no-repeat; cursor: pointer; }
-input[type='checkbox']:not(.switch):checked { border-color: var(--pos); background-color: var(--pos); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
+input[type='checkbox']:not(.switch) { appearance: none; -webkit-appearance: none; min-height: 0; padding: 0; cursor: pointer; }
 input[type='checkbox']:disabled { opacity: .4; }
 input[type='checkbox'].switch { width: 52px; height: 32px; min-height: 0; border-radius: 16px; background: color-mix(in srgb, var(--muted) 40%, var(--card)); }
 input.switch::after { width: 24px; height: 24px; top: 4px; left: 4px; }
@@ -424,3 +423,36 @@ html[data-tema='claro'] .hoje-mini, html[data-tema='claro'] .dt-panela { backgro
 .composer .btn { padding: 0 12px; gap: 4px; }
 .composer .btn.primary { padding: 0 14px; margin-left: auto; }
 .radar-acoes .btn { padding: 0 14px; font-size: .9375rem; min-width: 0; border-radius: 22px; }
+
+/* ---------- área de toque: 44px, sem mudar o desenho ---------- */
+input[type='checkbox']:not(.switch) { width: 44px; height: 44px; margin: -5px; border: 0; display: grid; place-items: center; flex: none; background: none; }
+input[type='checkbox']:not(.switch)::before { content: ''; box-sizing: border-box; width: 34px; height: 34px; border-radius: 50%; border: 3px solid color-mix(in srgb, var(--assunto, var(--comida)) 82%, var(--text)); background: center / 19px no-repeat; }
+input[type='checkbox']:not(.switch):checked::before { border-color: var(--pos); background-color: var(--pos); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
+.alca { width: 40px; height: 48px; margin: -6px -8px -6px -10px; }
+.radar-x { width: 44px; height: 44px; margin: -10px -12px 0 0; }
+.faixa-voltar { min-height: 44px; margin: -6px 0 -6px -4px; padding-right: 12px; }
+.hoje-mini { height: 44px; border-radius: 22px; }
+.bubble small { font-size: .875rem; }
+.bubble .link { font-size: .875rem; min-height: 44px; padding: 0 12px; margin: -13px -12px -13px 0; display: inline-flex; align-items: center; }
+.pj-etapa-txt { min-height: 44px; justify-content: center; }
+.tr-plano summary, .card details > summary { min-height: 44px; }
+
+/* ---------- Hoje: o que já foi feito ---------- */
+.dia-feitos .dia-nome { font-weight: 500; }
+
+/* ---------- Projetos ---------- */
+.pj-heroi { padding: 18px; gap: 18px; }
+.pj-heroi .pj-anel { font-size: 1.375rem; font-family: var(--titulo); }
+.pj-heroi-txt { align-items: flex-start; gap: 4px; }
+.pj-frase { font-family: var(--titulo); font-size: 1.25rem; line-height: 1.15; margin: 4px 0 0; }
+.pj-desc { padding: 0 6px; font-size: 1.0625rem; color: var(--text); }
+.pj-cartao { border-left: 0; }
+.pj-cartao-tit b { font-size: 1.125rem; }
+.pj-cartao-pe, .pj-pessoa-nome { font-size: .9375rem; }
+.pj-selo { font-size: .875rem; font-weight: 600; padding: 4px 12px; color: var(--text) !important; }
+.pj-selo.ok { background: var(--contas); }
+.pj-selo.neutro { background: var(--campo); }
+.pj-selo.alerta { background: var(--compras); }
+.pj-selo.perigo { background: var(--tarefas); }
+.pj-bloco { margin-top: 0; }
+.pj-acoes { margin: 4px 0 8px; }

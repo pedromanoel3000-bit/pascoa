@@ -44,19 +44,6 @@ export function metricas(projeto, tarefas = [], gastos = [], { hoje, agora = Dat
   else if (atrasadas.length) situacao = 'atencao'
   else situacao = prazo ? 'no-prazo' : 'andamento'
 
-  // Evolução: etapas concluídas em cada uma das últimas 8 semanas (a última termina hoje).
-  const semanas = Array.from({ length: 8 }, (_, k) => {
-    const fim = addDays(hoje, -7 * (7 - k))
-    const ini = addDays(fim, -6)
-    return { ini, fim, n: 0 }
-  })
-  const fimDoDia = new Date(`${hoje}T23:59:59`).getTime()
-  for (const t of etapas) {
-    if (!t.done || !t.doneAt) continue
-    const k = 7 - Math.floor((fimDoDia - t.doneAt) / (7 * DIA_MS))
-    if (k >= 0 && k < 8) semanas[k].n++
-  }
-
   // Quem está fazendo: etapas concluídas por pessoa (os responsáveis; sem responsável, quem concluiu).
   const conta = new Map()
   for (const t of etapas.filter((t) => t.done)) for (const id of quemGanhaPontos(t)) conta.set(id, (conta.get(id) || 0) + 1)
@@ -76,7 +63,6 @@ export function metricas(projeto, tarefas = [], gastos = [], { hoje, agora = Dat
     porSemana: Math.round(porSemana * 10) / 10,
     previsao,
     situacao,
-    semanas,
     porPessoa,
     gasto,
     orcamento,
@@ -96,7 +82,7 @@ export const SITUACOES = {
 
 /** Frase curta explicando a situação (para o cartão do projeto). */
 export function resumoDaSituacao(m, fmt) {
-  if (m.situacao === 'pronto') return 'Todas as etapas concluídas 🎉'
+  if (m.situacao === 'pronto') return 'Todas as etapas concluídas'
   if (m.situacao === 'pausado') return 'Projeto pausado'
   if (m.situacao === 'vazio') return 'Adicione as etapas para medir o progresso'
   if (m.situacao === 'atrasado') return `O prazo era ${fmt(m.prazo)} e faltam ${m.restantes} ${m.restantes === 1 ? 'etapa' : 'etapas'}`

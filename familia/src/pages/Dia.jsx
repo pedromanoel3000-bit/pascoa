@@ -69,7 +69,7 @@ function tarefasDoDia(st, dia, hoje) {
 }
 
 /**
- * Tudo de um dia, por horário; o que não tem hora fica no fim. `quem`: só destas pessoas (vazio = todas).
+ * Tudo de um dia: atrasadas primeiro, depois por horário; o que não tem hora fica no fim. `quem`: só destas pessoas (vazio = todas).
  * Cada linha: { id, tipo, item, ic, cor, titulo, hora, gente, ok, atrasada, alternar }.
  */
 export function useDia(dia, quem = []) {
@@ -111,7 +111,7 @@ export function montarDia(st, dieta, dia, quem = [], comRefeicoes = true) {
     linhas.push(linhaDeTarefa(t, st.me))
   }
 
-  linhas.sort((a, b) => (a.hora ?? 99) - (b.hora ?? 99) || (b.atrasada ? 1 : 0) - (a.atrasada ? 1 : 0))
+  linhas.sort((a, b) => (b.atrasada ? 1 : 0) - (a.atrasada ? 1 : 0) || (a.hora ?? 99) - (b.hora ?? 99))
   // O próximo: o primeiro que falta e ainda não passou há mais de 1 hora; se não houver, o primeiro que falta.
   const faltam = linhas.filter((l) => !l.ok && l.alternar)
   const proximo = (dia === hoje && faltam.find((l) => l.hora != null && l.hora >= agoraEmHoras() - 1)) || (dia === hoje && faltam[0]) || null
