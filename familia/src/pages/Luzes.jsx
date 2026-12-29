@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { useStore } from '../store.js'
+import { byId, getState, save, useStore } from '../store.js'
 import { api } from '../auth.js'
 import { Field, Modal, PageHeader, useMembers } from '../ui.jsx'
 import { Icon } from '../icons.jsx'
 import { toast, vibrate } from '../toast.jsx'
+import { lerInicio } from '../inicio.js'
+import { idInicio } from './Personalizar.jsx'
 
 // Luzes da casa, pelo app Smart Life ou Tuya. Quem fala com a Tuya é o servidor (luzes.js); aqui só ficam os botões.
 
@@ -30,19 +32,29 @@ const usePedir = () => {
   return (acao, dados) => api(acao, { family, ...dados }, 'POST', '/api/luzes/')
 }
 
-export default function Luzes() {
+// O último estado visto, para a tela já abrir com as luzes enquanto a resposta nova não chega.
+let guardado = { family: '', d: null }
+
+/** As luzes da casa. `inicio`: no Início a leitura pode ser de até 2 minutos atrás, para poupar o uso grátis da Tuya. */
+function useLuzes({ inicio = false } = {}) {
   const pedir = usePedir()
-  const [d, setD] = useState(null)
+  const { family } = useStore()
+  const [d, porD] = useState(guardado.family === family ? guardado.d : null)
   const [erro, setErro] = useState('')
   const [indo, setIndo] = useState(() => new Set()) // luzes esperando resposta
-  const [ajustando, setAjustando] = useState(false)
   const ultimo = useRef(0)
+  const setD = (novo) =>
+    porD((antes) => {
+      const v = typeof novo === 'function' ? novo(antes) : novo
+      guardado = { family, d: v }
+      return v
+    })
 
   const carregar = async (novo = false) => {
     const n = ++ultimo.current
     setErro('')
     try {
-      const r = await pedir('ver', { novo })
+      const r = await pedir('ver', { novo, inicio })
       if (n === ultimo.current) setD(r)
     } catch (e) {
       if (n === ultimo.current) setErro(explicar(e))
@@ -78,7 +90,79 @@ export default function Luzes() {
   }
 
   const luzes = d?.luzes?.filter((l) => l.usar) || []
-  const acesas = luzes.filter((l) => l.acesa && l.online)
+  const ligaveis = luzes.filter((l) => l.online)
+  const n = ligaveis.filter((l) => l.acesa).length
+  return {
+    d, setD, erro, carregar, mudar, indo, luzes, n,
+    resumo: n === 0 ? 'Tudo apagado' : n === 1 ? '1 luz acesa' : `${n} luzes acesas`,
+    // Manda apagar todas, e não só as que parecem acesas: alguém pode ter acendido uma na parede agora há pouco.
+    apagarTudo: () => mudar(ligaveis, false),
+    apagando: !ligaveis.length || ligaveis.every((l) => indo.has(l.id)),
+  }
+}
+
+/** Mostrar (ou tirar) as luzes no Início desta pessoa. */
+function mostrarNoInicio(sim) {
+  const st = getState()
+  const id = idInicio(st.me)
+  const antes = byId(st, id)
+  const pref = lerInicio(antes)
+  // Ao entrar, fica em primeiro lugar, logo depois dos quatro blocos.
+  const secoes = sim ? ['luzes', ...pref.secoes.filter((s) => s !== 'luzes')] : pref.secoes
+  save('inicioPref', { ...antes, id, ...pref, secoes, ocultas: sim ? pref.ocultas.filter((s) => s !== 'luzes') : [...pref.ocultas, 'luzes'] })
+}
+
+const NO_WIDGET = 6
+/** As luzes no Início: apagar tudo e tocar em cada uma, sem abrir outra tela. */
+export function LuzesNoInicio() {
+  const { d, erro, mudar, indo, luzes, n, resumo, apagarTudo, apagando } = useLuzes({ inicio: true })
+  if (d?.ligada && !d.pode) return null
+  if (d && !d.ligada && !d.dono) return null
+  return (
+    <section className="card luz-w">
+      <a href="#luzes" className="luz-w-topo">
+        <span className={'bola' + (n ? '' : ' luz-off')} style={{ '--cor': 'var(--comida)' }}>
+          <Icon name="luz" size={24} />
+        </span>
+        <span className="grow">
+          <h2>Luzes</h2>
+          <small className="muted">{d?.pode ? resumo : erro ? 'Sem resposta agora' : d ? 'Toque para ligar os interruptores' : 'Procurando…'}</small>
+        </span>
+        <Icon name="direita" size={20} stroke={2.6} />
+      </a>
+      {erro && <p className="muted small">{erro}</p>}
+      {luzes.length > 0 && (
+        <>
+          <button type="button" className={'btn big ' + (n ? 'primary' : 'ghost')} disabled={apagando} onClick={apagarTudo}>
+            Apagar tudo
+          </button>
+          <div className="luz-w-grade">
+            {luzes.slice(0, NO_WIDGET).map((l) => (
+              <button type="button" key={l.id} className={l.acesa && l.online ? 'on' : ''} aria-pressed={l.acesa && l.online} disabled={!l.online || indo.has(l.id)} onClick={() => mudar([l], !l.acesa)}>
+                <Icon name="luz" size={20} />
+                <span>
+                  {l.nome}
+                  <small>{!l.online ? 'Sem conexão' : l.acesa ? 'Acesa' : 'Apagada'}</small>
+                </span>
+              </button>
+            ))}
+          </div>
+          {luzes.length > NO_WIDGET && (
+            <a href="#luzes" className="link centro">
+              Ver as {luzes.length} luzes
+            </a>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
+export default function Luzes() {
+  const { d, setD, erro, carregar, mudar, indo, luzes, n, resumo, apagarTudo, apagando } = useLuzes()
+  const [ajustando, setAjustando] = useState(false)
+  const st = useStore()
+  const noInicio = !lerInicio(byId(st, idInicio(st.me))).ocultas.includes('luzes')
   return (
     <div className="page">
       <PageHeader title="Luzes" />
@@ -91,14 +175,14 @@ export default function Luzes() {
         </div>
       )}
       {!d && !erro && <p className="card vazio">Procurando as luzes…</p>}
-      {d && !d.ligada && (d.dono ? <Conectar onPronto={(r) => (setD(r), setAjustando(true))} /> : <p className="card vazio">As luzes ainda não foram ligadas ao app. Quem criou a família pode fazer isso nesta tela.</p>)}
+      {d && !d.ligada && (d.dono ? <Conectar onPronto={(r) => (setD(r), mostrarNoInicio(true), setAjustando(true))} /> : <p className="card vazio">As luzes ainda não foram ligadas ao app. Quem criou a família pode fazer isso nesta tela.</p>)}
       {d?.ligada && !d.pode && <p className="card vazio">{MOTIVOS.sem_permissao}</p>}
       {d?.pode && (
         <>
           {luzes.length > 0 && (
             <section className="card luz-resumo">
-              <h2>{acesas.length === 0 ? 'Tudo apagado' : acesas.length === 1 ? '1 luz acesa' : `${acesas.length} luzes acesas`}</h2>
-              <button type="button" className="btn primary big" disabled={!acesas.length || acesas.every((l) => indo.has(l.id))} onClick={() => mudar(acesas, false)}>
+              <h2>{resumo}</h2>
+              <button type="button" className={'btn big ' + (n ? 'primary' : 'ghost')} disabled={apagando} onClick={apagarTudo}>
                 Apagar tudo
               </button>
             </section>
@@ -116,6 +200,10 @@ export default function Luzes() {
               <input type="checkbox" role="switch" className="switch" checked={l.acesa && l.online} disabled={!l.online || indo.has(l.id)} onChange={() => mudar([l], !l.acesa)} />
             </label>
           ))}
+          <label className="card check linha-chave">
+            <span className="grow">Mostrar as luzes no Início</span>
+            <input type="checkbox" role="switch" className="switch" checked={noInicio} onChange={() => mostrarNoInicio(!noInicio)} />
+          </label>
           <div className="row">
             <button type="button" className="btn ghost" onClick={() => carregar(true)}>
               Atualizar

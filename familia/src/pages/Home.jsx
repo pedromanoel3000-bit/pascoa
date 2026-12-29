@@ -13,6 +13,7 @@ import CasaViva from './Casa.jsx'
 import { RadarCartao } from './Radar.jsx'
 import { idInicio } from './Personalizar.jsx'
 import { AnuncioTeste } from './Assinatura.jsx'
+import { LuzesNoInicio } from './Luzes.jsx'
 import { NotifBell } from './Notifications.jsx'
 import { LinhaDoDia, useDia } from './Dia.jsx'
 import { toggleTask } from './Tasks.jsx'
@@ -134,6 +135,7 @@ export default function Home() {
   const minhasHoje = myTasks.filter((t) => t.due && t.due <= day).length
 
   const blocos = {
+    luzes: () => <LuzesNoInicio />,
     radar: () => <RadarCartao />,
     semana: () => <Semana />,
     magia: () => (

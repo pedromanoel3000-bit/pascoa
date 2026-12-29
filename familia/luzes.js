@@ -5,6 +5,7 @@ import crypto from 'node:crypto'
 // O Brasil passou da central "Western America" para "Eastern America" no fim de 2025, e há contas nas duas: tentamos ambas.
 export const CENTRAIS = ['https://openapi-ueaz.tuyaus.com', 'https://openapi.tuyaus.com']
 const VALE_MS = 15_000 // tocar várias vezes não gasta a cota gratuita da Tuya
+const VALE_INICIO_MS = 120_000 // o Início abre muito mais vezes que a tela Luzes
 const MAX_LUZES = 200
 const CODIGO = /^(switch(_\d{1,2})?|switch_led(_\d)?)$/
 // Categorias da Tuya que costumam ser luz. As outras (tomadas, ar, cortinas) só entram se a pessoa escolher.
@@ -110,9 +111,9 @@ export function createLuzes({ read, write, fetchFn = fetch, centrais = CENTRAIS,
     return luzes.slice(0, MAX_LUZES)
   }
 
-  async function aparelhos(key, cfg, novo) {
+  async function aparelhos(key, cfg, novo, vale = VALE_MS) {
     const c = cache.get(key)
-    if (!novo && c && now() - c.em < VALE_MS) return c.lista
+    if (!novo && c && now() - c.em < vale) return c.lista
     const lista = await buscarAparelhos(cfg)
     cache.set(key, { em: now(), lista })
     return lista
@@ -129,15 +130,15 @@ export function createLuzes({ read, write, fetchFn = fetch, centrais = CENTRAIS,
     if (gate.role !== 'owner') throw new LuzError('so_dono', 403)
   }
 
-  async function resposta(key, cfg, gate, novo) {
+  async function resposta(key, cfg, gate, novo, vale) {
     const dono = gate.role === 'owner'
     if (!cfg) return { ligada: false, dono }
     if (!podeUsar(cfg, gate)) return { ligada: true, dono, pode: false }
-    return { ligada: true, dono, pode: true, luzes: ver(cfg, await aparelhos(key, cfg, novo), dono), ...(dono && { quem: cfg.quem || null }) }
+    return { ligada: true, dono, pode: true, luzes: ver(cfg, await aparelhos(key, cfg, novo, vale), dono), ...(dono && { quem: cfg.quem || null }) }
   }
 
   const acoes = {
-    ver: async (key, gate, body) => resposta(key, await cfgDe(key), gate, body.novo === true),
+    ver: async (key, gate, body) => resposta(key, await cfgDe(key), gate, body.novo === true, body.inicio === true ? VALE_INICIO_MS : VALE_MS),
 
     async conectar(key, gate, body) {
       soDono(gate)
