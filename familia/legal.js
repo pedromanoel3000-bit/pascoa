@@ -65,7 +65,7 @@ export function privacidadeHtml({ contato = '', atualizada = '12/11/2026' } = {}
 <h2>4. Quem vê seus dados</h2>
 <ul>
 <li><b>Sua família:</b> os membros da sua família veem os dados cadastrados nela. Famílias protegidas só abrem para contas autorizadas pelo dono.</li>
-<li><b>Serviços que fazem o app funcionar:</b> hospedagem do servidor (Render), banco de dados (Supabase), pagamentos (Asaas), login (Google, se você escolher esse caminho), envio de e-mails (Resend, quando ativado), previsão do tempo (Open-Meteo, que recebe apenas uma posição aproximada, de cerca de 10 km, e só se a localização estiver compartilhada) e os serviços de notificação do seu navegador ou celular (Apple, Google, Mozilla).</li>
+<li><b>Serviços que fazem o app funcionar:</b> hospedagem do servidor (Render), banco de dados (Supabase), pagamentos (Asaas), controle das luzes (Tuya, se a família ligar os interruptores ao app), login (Google, se você escolher esse caminho), envio de e-mails (Resend, quando ativado), previsão do tempo (Open-Meteo, que recebe apenas uma posição aproximada, de cerca de 10 km, e só se a localização estiver compartilhada) e os serviços de notificação do seu navegador ou celular (Apple, Google, Mozilla).</li>
 <li>Ao importar uma receita por link, o servidor acessa o endereço que você informou para ler a receita.</li>
 </ul>
 <p>Não compartilhamos seus dados com terceiros para outros fins, salvo obrigação legal.</p>

@@ -17,6 +17,7 @@ import { ajustarEscrita, podeVer, redigir } from './src/privacidade.js'
 import { createFotos, hashDe, idValido, MAX_ARQUIVO, tipoDe } from './fotos-server.js'
 import { AuthError, createAuth, createMailer, jwksFetcher } from './auth.js'
 import { AsaasError, createAsaas } from './asaas.js'
+import { createLuzes, LuzError } from './luzes.js'
 import { createBilling, LEITURA_MS, PLANOS, TESTE_DIAS } from './billing.js'
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url))
@@ -277,6 +278,8 @@ const billing = createBilling({
 })
 
 const notifier = createNotifier({ families, loadFamily, putItem, getConfig, setConfig, familiesWithPush })
+
+const luzes = createLuzes({ read: getConfig, write: putConfig, centrais: env('TUYA_URL') ? [env('TUYA_URL')] : undefined }) // TUYA_URL existe só para testes
 
 // ---------- HTTP ----------
 function readBody(req, max = MAX_BODY) {
@@ -645,6 +648,7 @@ async function deleteFamilyData(key) {
   if (USE_DB) await sb(`families?family=eq.${key}`, { method: 'DELETE' }) // os itens saem junto
   else fs.rmSync(fileFor(key), { force: true })
   await fotos.delAll(key).catch((err) => console.error('Falha ao apagar as fotos:', err.message))
+  await luzes.apagarFamilia(key).catch((err) => console.error('Falha ao apagar as chaves das luzes:', err.message))
   await authSvc.dropFamilyAuth(key)
 }
 
@@ -735,6 +739,18 @@ async function handleAuth(req, res, action) {
     if (err instanceof AuthError) return json(res, err.status, { error: err.code, message: AUTH_MSG[err.code], ...err.extra })
     console.error('Falha em /api/auth/' + action + ':', err.message)
     json(res, 500, { error: 'server error' })
+  }
+}
+
+async function handleLuzes(req, res, acao) {
+  const ctx = await openFamily(req, res)
+  if (!ctx) return
+  try {
+    json(res, 200, await luzes.acao(acao, ctx.key, ctx.gate, ctx.body))
+  } catch (err) {
+    if (!(err instanceof LuzError)) throw err
+    if (err.tuya) console.warn(`Luzes: a Tuya recusou (${err.tuya}).`)
+    json(res, err.status, { error: err.code, codigo: err.tuya })
   }
 }
 
@@ -829,6 +845,7 @@ http
     if (url.startsWith('/api/foto/')) return handleFoto(req, res, url.slice(10)).catch(() => json(res, 500, { error: 'server error' }))
     if (url.startsWith('/api/auth/')) return handleAuth(req, res, url.slice(10)).catch(() => json(res, 500, { error: 'server error' }))
     if (url.startsWith('/api/push/')) return handlePush(req, res, url.slice(10)).catch(() => json(res, 500, { error: 'server error' }))
+    if (url.startsWith('/api/luzes/') && req.method === 'POST') return handleLuzes(req, res, url.slice(11)).catch(() => json(res, 500, { error: 'server error' }))
     if (url === '/api/receita' && req.method === 'POST') return handleReceita(req, res).catch(() => json(res, 500, { error: 'server error' }))
     if ((url === '/comecar' || url === '/comecar/') && (req.method === 'GET' || req.method === 'HEAD')) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' })

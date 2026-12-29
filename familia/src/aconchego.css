@@ -484,3 +484,12 @@ input[type='checkbox']:not(.switch):checked::before { border-color: var(--pos); 
 .corrida-passos { margin: 0; padding: 0; list-style: none; counter-reset: passo; display: flex; flex-direction: column; gap: 10px; font-size: 1.0625rem; }
 .corrida-passos li { counter-increment: passo; position: relative; padding: 3px 0 3px 42px; min-height: 30px; }
 .corrida-passos li::before { content: counter(passo); position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 50%; background: var(--azul); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 1rem; }
+
+/* ---------- Luzes ---------- */
+.luz-resumo { display: flex; flex-direction: column; gap: 14px; }
+.luz-resumo h2 { text-align: center; }
+.luz-off { opacity: .4; }
+.luz-nota { display: block; font-weight: 400; }
+.luz-passos { margin: 16px 0; }
+.luz-item { display: flex; align-items: center; gap: 12px; }
+.luz-item input:not([type]) { flex: 1; min-width: 0; }
