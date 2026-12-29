@@ -13,7 +13,7 @@ export default function Personalizar({ onClose }) {
   const pref = lerInicio(byId(st, id))
   const gravar = (novo) => {
     vibrate()
-    save('inicioPref', { id, ...pref, ...novo, v: pref.v })
+    save('inicioPref', { ...byId(st, id), id, ...pref, ...novo, v: pref.v })
   }
   const fora = Object.keys(ATALHOS).filter((a) => !pref.atalhos.includes(a))
   const cheio = pref.atalhos.length >= MAX_ATALHOS
@@ -21,7 +21,7 @@ export default function Personalizar({ onClose }) {
   return (
     <Modal title="Personalizar o Início" onClose={onClose}>
       <div className="pers">
-                <p className="muted small">A casa, o dia de hoje e os quatro blocos ficam sempre. Ligue aqui o que quiser ver embaixo deles.</p>
+        <p className="muted small">A casa, o dia de hoje e os quatro blocos ficam sempre. Ligue aqui o que quiser ver embaixo deles.</p>
         <div className="pers-lista">
           {pref.secoes.map((s, i) => {
             const [nome, desc] = SECOES[s]

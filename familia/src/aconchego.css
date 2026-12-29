@@ -456,3 +456,23 @@ input[type='checkbox']:not(.switch):checked::before { border-color: var(--pos); 
 .pj-selo.perigo { background: var(--tarefas); }
 .pj-bloco { margin-top: 0; }
 .pj-acoes { margin: 4px 0 8px; }
+
+/* ---------- Mais: embaixo dos quadros, o que se usa menos ---------- */
+.mais-lista { display: grid; grid-template-columns: 1fr 1fr; padding: 8px; }
+.mais-lista a { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 8px; border-radius: 20px; font-weight: 500; font-size: 1rem; min-width: 0; }
+.mais-lista .mais-ic { width: 40px; height: 40px; flex: none; }
+.mais-lista .mais-ic svg { width: 21px; height: 21px; }
+@media (max-width: 379px) { .mais-lista a { font-size: .9375rem; gap: 8px; padding: 0 4px; } }
+.mais-org { display: flex; flex-direction: column; gap: 4px; margin: 12px 0 18px; }
+.mais-org label { display: flex; align-items: center; gap: 12px; min-height: 56px; }
+.mais-org b { font-weight: 600; font-size: 1.0625rem; }
+.mais-org select { width: 136px; flex: none; min-height: 46px; padding: 8px 12px; }
+
+/* ---------- Treino: começar ---------- */
+.tr-inicio { display: flex; flex-direction: column; gap: 12px; }
+.tr-escolha { display: flex; align-items: center; gap: 14px; border: 3px solid transparent; cursor: pointer; }
+.tr-escolha.on { border-color: var(--primary); }
+.tr-escolha input { flex: none; accent-color: var(--primary); }
+.tr-escolha .grow { display: flex; flex-direction: column; gap: 2px; }
+.tr-escolha b { font-family: var(--titulo); font-size: 1.25rem; font-weight: 600; line-height: 1.15; }
+.tr-escolha small { font-size: .9375rem; }

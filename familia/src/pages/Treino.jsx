@@ -188,44 +188,55 @@ function Ativar() {
   return (
     <div className="page treino">
       <PageHeader title="Treino" />
-      <section className="card stack">
-        <h3>Programa de {plano.bloco} semanas</h3>
-        <p className="muted small">
-          Quatro treinos em fila: A, B, C, D e de novo A. Faltou um dia, faz o próximo. As semanas contam a partir da data de início e mudam as séries, o esforço (RIR) e o cardio.
-        </p>
-        <form className="form" onSubmit={ativar}>
-          <div className="field">
-            <span>Plano</span>
-            <div className="tr-planos">
-              {Object.values(T.PLANOS).map((p) => (
-                <label key={p.id} className={'tr-plano-op' + (p.id === planoId ? ' on' : '')}>
-                  <input type="radio" name="plano" checked={p.id === planoId} onChange={() => setPlanoId(p.id)} />
-                  <span>
-                    <b>{p.nome}</b>
-                    <small className="muted">{p.descricao}</small>
-                  </span>
-                </label>
-              ))}
-            </div>
-          </div>
-          <Field label="Data de início do programa">
-            <input type="date" value={inicio} onChange={(e) => setInicio(e.target.value)} required />
-          </Field>
-          <Field label="Peso da barra da sua academia (kg)">
-            <input inputMode="decimal" value={barra} onChange={(e) => setBarra(e.target.value)} />
-          </Field>
-          {plano.cardioSemanal && (
-            <Field label="Meta de proteína por dia, em gramas (opcional)">
-              <input inputMode="numeric" value={proteina} onChange={(e) => setProteina(e.target.value)} placeholder="ex.: 1,6 a 2 g por kg do peso-meta" />
+      <form className="tr-inicio" onSubmit={ativar}>
+        <h2 className="section-title">Escolha seu programa</h2>
+        {Object.values(T.PLANOS).map((p) => (
+          <label key={p.id} className={'card tr-escolha' + (p.id === planoId ? ' on' : '')}>
+            <input type="radio" name="plano" checked={p.id === planoId} onChange={() => setPlanoId(p.id)} />
+            <span className="grow">
+              <b>{p.nome.replace(' · ', ': ')}</b>
+              <span>{p.resumo}</span>
+              <small className="muted">
+                {Object.keys(p.treinos).length} treinos, {p.bloco} semanas
+              </small>
+            </span>
+          </label>
+        ))}
+        <button className="btn primary big">{inicio === today() ? 'Começar hoje' : `Começar em ${T.dataBR(inicio)}`}</button>
+        <details className="card dobra">
+          <summary>
+            <b>Mudar data ou peso da barra</b>
+          </summary>
+          <div className="form">
+            <Field label="Dia de começar">
+              <input type="date" value={inicio} onChange={(e) => e.target.value && setInicio(e.target.value)} />
             </Field>
-          )}
-          <button className="btn primary big">Ativar programa</button>
-        </form>
-      </section>
-      <section className="card">
-        <h3>Os treinos</h3>
-        <ResumoTreinos plano={plano} barra={T.lerKg(barra) ?? T.BARRA_PADRAO} />
-      </section>
+            <Field label="Peso da barra da sua academia (kg)">
+              <input inputMode="decimal" value={barra} onChange={(e) => setBarra(e.target.value)} />
+            </Field>
+            {plano.cardioSemanal && (
+              <Field label="Meta de proteína por dia, em gramas (opcional)">
+                <input inputMode="numeric" value={proteina} onChange={(e) => setProteina(e.target.value)} placeholder="1,6 a 2 g por kg do peso-meta" />
+              </Field>
+            )}
+          </div>
+        </details>
+        <details className="card dobra">
+          <summary>
+            <b>Ver os treinos</b>
+          </summary>
+          <div>
+            <ResumoTreinos plano={plano} barra={T.lerKg(barra) ?? T.BARRA_PADRAO} />
+          </div>
+        </details>
+        <details className="card dobra">
+          <summary>
+            <b>Como funciona</b>
+          </summary>
+          <p>{plano.descricao}</p>
+          <p>Os treinos seguem em fila: A, B, C, D e de novo A. Se faltar um dia, faça o próximo. O app mostra as séries, a carga e o cardio de cada semana.</p>
+        </details>
+      </form>
     </div>
   )
 }

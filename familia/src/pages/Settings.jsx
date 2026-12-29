@@ -99,6 +99,9 @@ export default function Settings() {
         <button type="button" className="card grupo-link" onClick={() => setPersonalizando(true)}>
           <Icon name="home" /> <b className="grow">Personalizar o Início</b> <Icon name="direita" size={18} />
         </button>
+        <a href="#more" className="card grupo-link">
+          <Icon name="mais" /> <b className="grow">Organizar a tela Mais</b> <Icon name="direita" size={18} />
+        </a>
         <Grupo ic="bell" titulo="Notificações">
           <PushSettings />
         </Grupo>
