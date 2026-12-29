@@ -249,7 +249,7 @@ const guardarLink = (st, v) => {
 const ligarWidget = (link) =>
   `intent://ligar?u=${encodeURIComponent(link.replace(/\/$/, ''))}#Intent;scheme=nossolar-luzes;package=br.com.nossolar.luzes;S.browser_fallback_url=${encodeURIComponent(location.origin + '/#luzes')};end`
 
-/** Botões das luzes na tela principal: no Android, o nosso widget (widget-android/); no iPhone, pelo app Atalhos. */
+/** Botões das luzes na tela principal: no Android, o nosso widget (widget-android/); no iPhone, o nosso script (widget-iphone/) no app Scripting, ou o app Atalhos. */
 function Widget({ luzes, onClose }) {
   const st = useStore()
   const pedir = usePedir()
@@ -320,25 +320,50 @@ function Widget({ luzes, onClose }) {
               </>
             ) : (
               <>
+                <p>Um widget só, com “Apagar tudo” e as suas luzes. No iPhone ele fica deitado: 4 de largura por 2 de altura.</p>
                 <ol className="corrida-passos">
-                  <li>Copie abaixo o link de um botão.</li>
                   <li>
-                    Abra o app <b>Atalhos</b>, toque em <b>+</b> e adicione a ação <b>Obter conteúdo de URL</b>. Cole o link no campo URL.
+                    Instale o app grátis{' '}
+                    <a href="https://apps.apple.com/app/id6479691128" target="_blank" rel="noreferrer">
+                      Scripting
+                    </a>{' '}
+                    e abra uma vez.
                   </li>
-                  <li>Dê um nome ao atalho, como “Apagar tudo”, e toque em OK. Repita para cada luz que quiser.</li>
-                  <li>Na tela principal, segure o dedo num espaço vazio, adicione um widget e escolha Atalhos.</li>
+                  <li>
+                    Volte aqui, toque em <b>Levar o widget</b> e confirme a importação.
+                  </li>
+                  <li>
+                    Na tela principal, segure o dedo num espaço vazio e adicione o widget <b>Scripting</b>, no tamanho médio.
+                  </li>
+                  <li>
+                    Segure o dedo no widget, toque em <b>Editar Widget</b> e escolha <b>Luzes do Nosso Lar</b>.
+                  </li>
                 </ol>
-                {[{ nome: 'Apagar tudo', curto: 'apagar-tudo' }, ...luzes].map((l) => (
-                  <div key={l.curto} className="luz-item">
-                    <b className="grow">{l.nome}</b>
-                    <button type="button" className="btn ghost" aria-label={`Copiar o link: ${l.nome}`} onClick={() => copiar(l.nome, l.curto)}>
-                      Copiar link
-                    </button>
-                  </div>
-                ))}
+                <a className="btn primary big" href={`scripting://import_scripts?urls=${encodeURIComponent(JSON.stringify([link('iphone.scripting')]))}`}>
+                  Levar o widget
+                </a>
+                <details className="luz-atalhos">
+                  <summary>Prefiro o app Atalhos</summary>
+                  <ol className="corrida-passos">
+                    <li>Copie abaixo o link de um botão.</li>
+                    <li>
+                      Abra o app <b>Atalhos</b>, toque em <b>+</b> e adicione a ação <b>Obter conteúdo de URL</b>. Cole o link no campo URL.
+                    </li>
+                    <li>Dê um nome ao atalho, como “Apagar tudo”, e toque em OK. Repita para cada luz que quiser.</li>
+                    <li>Na tela principal, segure o dedo num espaço vazio, adicione um widget e escolha Atalhos.</li>
+                  </ol>
+                  {[{ nome: 'Apagar tudo', curto: 'apagar-tudo' }, ...luzes].map((l) => (
+                    <div key={l.curto} className="luz-item">
+                      <b className="grow">{l.nome}</b>
+                      <button type="button" className="btn ghost" aria-label={`Copiar o link: ${l.nome}`} onClick={() => copiar(l.nome, l.curto)}>
+                        Copiar link
+                      </button>
+                    </div>
+                  ))}
+                </details>
               </>
             )}
-            <p className="muted small">{cel === 'android' ? 'Quem estiver com o seu celular consegue mexer nas luzes pelo widget.' : 'Quem tiver um destes links consegue mexer nas luzes. Não mande para ninguém.'} Se perder o celular, abra esta tela em outro aparelho e toque em Começar: o acesso do perdido para na hora.</p>
+            <p className="muted small">{cel === 'android' ? 'Quem estiver com o seu celular consegue mexer nas luzes pelo widget.' : 'Quem tiver o widget ou um destes links consegue mexer nas luzes. Não compartilhe com ninguém.'} Se perder o celular, abra esta tela em outro aparelho e toque em Começar: o acesso do perdido para na hora.</p>
             <button type="button" className="btn ghost" disabled={indo} onClick={() => confirm('Cancelar? O que está na tela principal do celular para de funcionar.') && criar(true)}>
               Cancelar o acesso deste celular
             </button>

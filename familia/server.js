@@ -15,6 +15,7 @@ import { privacidadeHtml, termosHtml } from './legal.js'
 import { landingHtml } from './landing.js'
 import { ajustarEscrita, podeVer, redigir } from './src/privacidade.js'
 import { createFotos, hashDe, idValido, MAX_ARQUIVO, tipoDe } from './fotos-server.js'
+import { pacoteIphone } from './iphone.js'
 import { AuthError, createAuth, createLimiter, createMailer, jwksFetcher } from './auth.js'
 import { AsaasError, createAsaas } from './asaas.js'
 import { createLuzes, LuzError } from './luzes.js'
@@ -770,6 +771,12 @@ async function handleLinkLuz(req, res, caminho) {
     if (billing.enabled && (await billing.avaliar(key))?.est.estado === 'bloqueada') throw new LuzError('assinatura', 402)
   }
   try {
+    if (qual === 'iphone.scripting' && req.method === 'GET') {
+      await luzes.confere(segredo)
+      const origem = APP_URL || `${String(req.headers['x-forwarded-proto'] || 'http').split(',')[0]}://${req.headers.host || ''}`
+      res.writeHead(200, { 'Content-Type': 'application/zip', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' })
+      return res.end(pacoteIphone(`${origem}/api/luz/${segredo}`))
+    }
     if (qual === 'painel') {
       const body = req.method === 'POST' ? JSON.parse(await readBody(req, 10_000).catch(() => '{}')) : null
       return json(res, 200, await luzes.painel(segredo, body, emDia))

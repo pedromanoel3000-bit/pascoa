@@ -277,7 +277,10 @@ export function createLuzes({ read, write, acesso, fetchFn = fetch, centrais = C
       return `${l.nome}: ${r.falhas.length ? 'não respondeu' : l.acesa ? 'apagada' : 'acesa'}`
     },
 
-    /** O widget do Android: sem `body` só olha; com `{luzes: [curto] | 'todas', acesa}` muda antes. */
+    /** Falha se o link não vale mais. */
+    confere: async (segredo) => void (await donoDoLink(segredo)),
+
+    /** Os widgets do celular: sem `body` só olha; com `{luzes: [curto] | 'todas', acesa}` muda antes. */
     async painel(segredo, body, liberado = async () => {}) {
       const { key, cfg, gate } = await donoDoLink(segredo)
       await liberado(key)
