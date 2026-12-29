@@ -7,6 +7,8 @@ import { aplicarTema, TEMAS, temaAtual } from '../tema.js'
 import PushSettings, { ServerWarning } from './PushSettings.jsx'
 import { ImportarDieta } from './Dieta.jsx'
 import { ehPlano } from '../dieta.js'
+import { ImportarCorrida } from './Corrida.jsx'
+import { ehCorrida } from '../corrida.js'
 import Conta from './Conta.jsx'
 import Personalizar from './Personalizar.jsx'
 import { useAuth } from '../auth.js'
@@ -28,7 +30,7 @@ export default function Settings() {
   const members = useMembers()
   const family = byId(st, 'family')
   const [editing, setEditing] = useState(null)
-  const [plano, setPlano] = useState(null) // texto de um plano de dieta escolhido em Restaurar backup
+  const [plano, setPlano] = useState(null) // texto de um plano de dieta ou de corrida escolhido em Restaurar backup
   const [tema, setTema] = useState(temaAtual)
   const [famName, setFamName] = useState(family?.name || '')
   const [personalizando, setPersonalizando] = useState(false)
@@ -56,7 +58,7 @@ export default function Settings() {
     if (!f) return
     e.target.value = '' // deixa escolher o mesmo arquivo de novo
     f.text().then((t) => {
-      if (ehPlano(t)) return setPlano(t)
+      if (ehPlano(t) || ehCorrida(t)) return setPlano(t)
       try {
         importBackup(t)
         toast('Backup importado')
@@ -175,7 +177,7 @@ export default function Settings() {
       </div>
       {personalizando && <Personalizar onClose={() => setPersonalizando(false)} />}
       {editing && <MemberForm initial={editing} onClose={() => setEditing(null)} />}
-      {plano && <ImportarDieta texto={plano} onClose={() => setPlano(null)} />}
+      {plano && (ehCorrida(plano) ? <ImportarCorrida texto={plano} onClose={() => setPlano(null)} /> : <ImportarDieta texto={plano} onClose={() => setPlano(null)} />)}
     </div>
   )
 }

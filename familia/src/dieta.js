@@ -56,11 +56,12 @@ export const planoAtivo = (itens, eu) =>
  * O plano do arquivo com as pessoas da família. `quem`: { chave: idDoMembro }.
  * Se as mesmas pessoas já tiveram uma dieta, o grupo é o mesmo e o histórico (marcas e pesos) continua.
  */
-export function ligarPlano({ app, versao, pesos, ...plano }, quem, antigos, novoGrupo) {
+export function ligarPlano({ app, versao, pesos, ...plano }, quem, antigos, novoGrupo, planos = []) {
   const para = plano.pessoas.map((x) => quem[x.chave])
   const mesmo = antigos.find((i) => i.grupo && Array.isArray(i.para) && i.para.length === para.length && i.para.every((m, n) => m === para[n]))
   const grupo = mesmo?.grupo || novoGrupo
-  return { ...plano, id: `dieta-plano-${grupo}`, grupo, para, pessoas: plano.pessoas.map((x) => ({ ...x, membro: quem[x.chave] })), semanaOriginal: plano.semana }
+  const antes = planos.find((i) => i.grupo === grupo && i.corrida) // o plano de corrida continua quando a dieta é trocada
+  return { ...plano, id: `dieta-plano-${grupo}`, grupo, para, pessoas: plano.pessoas.map((x) => ({ ...x, membro: quem[x.chave] })), semanaOriginal: plano.semana, ...(antes?.corrida && { corrida: antes.corrida }) }
 }
 
 /** O plano sem uma pessoa que saiu do app (null se não sobrar ninguém). */
