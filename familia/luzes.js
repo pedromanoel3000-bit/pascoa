@@ -44,8 +44,6 @@ function motivo(code) {
 const sha = (t) => crypto.createHash('sha256').update(t).digest('hex')
 /** Nome curto de uma luz nos links. */
 const curto = (id) => sha(id).slice(0, 10)
-/** O app de Android pede um UUID por botão; sendo sempre o mesmo, importar de novo atualiza em vez de repetir. */
-const uuid = (t) => sha(t).replace(/^(.{8})(.{4}).(.{3}).(.{3})(.{12}).*$/, '$1-$2-4$3-8$4-$5')
 
 export function createLuzes({ read, write, acesso, fetchFn = fetch, centrais = CENTRAIS, now = Date.now }) {
   const tokens = new Map() // conta da Tuya -> { token, vence }
@@ -279,17 +277,19 @@ export function createLuzes({ read, write, acesso, fetchFn = fetch, centrais = C
       return `${l.nome}: ${r.falhas.length ? 'não respondeu' : l.acesa ? 'apagada' : 'acesa'}`
     },
 
-    /** Todos os botões no formato de importação do app HTTP Shortcuts (Android). */
-    async paraAndroid(segredo, origem) {
-      const { key, cfg } = await donoDoLink(segredo)
-      const botao = (qual, name, iconName) => ({
-        id: uuid(`${key}:${qual}`), name, iconName, executionType: 'http', method: 'POST', url: `${origem}/api/luz/${segredo}/${qual}`, timeout: 90_000,
-        excludeFromHistory: true, responseHandling: { uiType: 'toast', successOutput: 'response', failureOutput: 'simple' },
-      })
-      const luzes = ver(cfg, await aparelhos(key, cfg, false, VALE_INICIO_MS), false)
+    /** O widget do Android: sem `body` só olha; com `{luzes: [curto] | 'todas', acesa}` muda antes. */
+    async painel(segredo, body, liberado = async () => {}) {
+      const { key, cfg, gate } = await donoDoLink(segredo)
+      await liberado(key)
+      let falhas = []
+      if (body) {
+        const luzes = ver(cfg, await aparelhos(key, cfg), false).filter((l) => l.online && (body.luzes === 'todas' || (Array.isArray(body.luzes) && body.luzes.includes(l.curto))))
+        if (!luzes.length) throw new LuzError('luz', 404)
+        falhas = (await acoes.mudar(key, gate, { luzes: luzes.map((l) => l.id), acesa: body.acesa })).falhas
+      }
       return {
-        version: 90, compatibilityVersion: 90,
-        categories: [{ id: uuid(key), name: 'Luzes da casa', layoutType: 'medium_grid', shortcuts: [botao('apagar-tudo', 'Apagar tudo', 'flat_color_power'), ...luzes.map((l) => botao(curto(l.id), l.nome, 'flat_color_lightbulb'))] }],
+        luzes: ver(cfg, await aparelhos(key, cfg, !body), false).map((l) => ({ id: l.curto, nome: l.nome, acesa: l.acesa, online: l.online })),
+        falhas: falhas.length,
       }
     },
 

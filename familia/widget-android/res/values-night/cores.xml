@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <bool name="claro">false</bool>
+    <color name="fundo">#1f1519</color>
+    <color name="cartao">#35262d</color>
+    <color name="texto">#fbede6</color>
+    <color name="suave">#c4a9ae</color>
+    <color name="forte">#fbe3d6</color>
+    <color name="no_forte">#43202f</color>
+    <color name="aceso">#e8b94a</color>
+    <color name="no_aceso">#2b1420</color>
+    <color name="toque">#33fbede6</color>
+</resources>
