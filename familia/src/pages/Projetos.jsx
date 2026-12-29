@@ -10,6 +10,7 @@ import { EntryForm } from './Budget.jsx'
 
 const curta = (d) => fmtDate(d, { day: 'numeric', month: 'short' }).replace(/\.$/, '')
 const dias = (n) => (n === 1 ? '1 dia' : `${n} dias`)
+const minusculo = (t) => t.charAt(0).toLowerCase() + t.slice(1)
 const corDo = (p) => p.color || COLORS[0]
 
 // #projetos/<id> abre um projeto; #projetos volta para a lista.
@@ -179,7 +180,6 @@ function Detalhe({ p, onVoltar, onEditar, editando, setEditando }) {
     update(p.id, { status, concluidoEm: status === 'concluido' ? Date.now() : null })
     toast(status === 'concluido' ? `“${p.title}” concluído` : status === 'pausado' ? 'Projeto pausado' : 'Projeto retomado', { label: 'Desfazer', run: () => update(p.id, { status: antes }) })
   }
-  const maxSemana = Math.max(1, ...m.semanas.map((s) => s.n))
   const maxPessoa = Math.max(1, ...m.porPessoa.map((x) => x.n))
 
   return (
@@ -190,21 +190,19 @@ function Detalhe({ p, onVoltar, onEditar, editando, setEditando }) {
         </button>
       </PageHeader>
 
-      <section className="pj-heroi">
-        <div className="pj-heroi-txt">
-          <span className="pj-emoji grande">{p.emoji || '🎯'}</span>
-          {p.descricao && <p className="pj-desc">{p.descricao}</p>}
-          <div className="row pj-heroi-linha">
-            <Selo situacao={m.situacao} />
-            <Pessoas ids={p.members} size={26} />
-          </div>
-          <p className="pj-frase">{resumoDaSituacao(m, curta)}</p>
-        </div>
-        <Anel pct={m.pct} cor={cor} tam={112} traco={11}>
+      <section className="card pj-heroi">
+        <Anel pct={m.pct} cor={cor} tam={104} traco={12}>
           <b>{m.pct}%</b>
-          <small>concluído</small>
         </Anel>
+        <div className="pj-heroi-txt">
+          <Selo situacao={m.situacao} />
+          <b className="pj-frase">{m.total ? `${m.feitas} de ${m.total} ${m.total === 1 ? 'etapa pronta' : 'etapas prontas'}` : 'Ainda sem etapas'}</b>
+          {m.prazo && <span className={m.diasParaPrazo < 0 && m.situacao !== 'pronto' ? 'late' : ''}>{m.situacao === 'pronto' ? textoPrazo(m) : `Até ${curta(m.prazo)}, ${minusculo(textoPrazo(m))}`}</span>}
+          {m.previsao && m.situacao !== 'pausado' && <span className="muted">Deve terminar em {curta(m.previsao)}</span>}
+          {m.atrasadas > 0 && <span className="late">{m.atrasadas === 1 ? '1 etapa atrasada' : `${m.atrasadas} etapas atrasadas`}</span>}
+        </div>
       </section>
+      {p.descricao && <p className="pj-desc">{p.descricao}</p>}
 
       {m.situacao === 'pronto' && p.status !== 'concluido' && (
         <div className="pj-aviso ok">
@@ -215,31 +213,35 @@ function Detalhe({ p, onVoltar, onEditar, editando, setEditando }) {
         </div>
       )}
 
-      <div className="pj-metricas">
-        <div className="card pj-metrica">
-          <small>Etapas</small>
-          <b>
-            {m.feitas}
-            <span>/{m.total}</span>
-          </b>
-          <span className="muted small">{m.restantes ? `faltam ${m.restantes}` : m.total ? 'todas feitas' : 'nenhuma ainda'}</span>
-        </div>
-        <div className={'card pj-metrica' + (m.prazo && m.diasParaPrazo < 0 && m.situacao !== 'pronto' ? ' perigo' : '')}>
-          <small>Prazo</small>
-          <b>{m.prazo ? curta(m.prazo) : '—'}</b>
-          <span className="muted small">{m.prazo ? textoPrazo(m) : 'sem prazo definido'}</span>
-        </div>
-        <div className={'card pj-metrica' + (m.prazo && m.previsao && m.previsao > m.prazo ? ' alerta' : '')}>
-          <small>Previsão de término</small>
-          <b>{m.situacao === 'pronto' ? 'Pronto' : m.previsao ? curta(m.previsao) : '—'}</b>
-          <span className="muted small">{m.porSemana ? `ritmo: ${String(m.porSemana).replace('.', ',')} ${m.porSemana === 1 ? 'etapa' : 'etapas'}/semana` : m.situacao === 'pronto' ? 'tudo pronto' : 'conclua etapas para calcular'}</span>
-        </div>
-        <div className={'card pj-metrica' + (m.atrasadas ? ' perigo' : '')}>
-          <small>Etapas atrasadas</small>
-          <b>{m.atrasadas}</b>
-          <span className="muted small">{m.atrasadas ? 'passaram do prazo' : 'nenhuma'}</span>
-        </div>
-      </div>
+      <section className="pj-etapas">
+        <h2 className="section-title">Etapas</h2>
+        <form className="row add-row" onSubmit={adicionar}>
+          <input className="grow" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Comprar tinta, pintar a sala" aria-label="Nova etapa" />
+          <button className="btn primary" disabled={!texto.trim()} aria-label="Adicionar etapa">
+            <Icon name="plus" />
+          </button>
+        </form>
+        {etapas.length === 0 && <p className="muted small">Divida o projeto em etapas. Cada etapa vira uma tarefa: pode ter responsável e prazo, e aparece na agenda.</p>}
+        <ul className="pj-etapas-lista">
+          {pendentes.map((t) => (
+            <Etapa key={t.id} t={t} onMarcar={() => marcar(t)} onAbrir={() => setEtapa(t)} />
+          ))}
+        </ul>
+        {feitas.length > 0 && (
+          <>
+            <button type="button" className="btn ghost small pj-ver-feitas" onClick={() => setVerFeitas(!verFeitas)}>
+              <Icon name={verFeitas ? 'cima' : 'baixo'} size={16} /> Concluídas ({feitas.length})
+            </button>
+            {verFeitas && (
+              <ul className="pj-etapas-lista feitas">
+                {feitas.map((t) => (
+                  <Etapa key={t.id} t={t} onMarcar={() => marcar(t)} onAbrir={() => setEtapa(t)} />
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </section>
 
       {(m.orcamento > 0 || m.gasto > 0) && (
         <section className="card pj-bloco">
@@ -265,24 +267,9 @@ function Detalhe({ p, onVoltar, onEditar, editando, setEditando }) {
         </section>
       )}
 
-      {m.total > 0 && (
-        <section className="card pj-bloco">
-          <h2>Etapas por semana</h2>
-          <div className="pj-grafico" role="img" aria-label={`Etapas concluídas nas últimas 8 semanas: ${m.semanas.map((s) => s.n).join(', ')}`}>
-            {m.semanas.map((s, k) => (
-              <div key={s.ini} className={'pj-col' + (k === 7 ? ' atual' : '')}>
-                <span className="pj-col-n">{s.n || ''}</span>
-                <i style={{ height: `${(s.n / maxSemana) * 100}%` }} />
-                <small>{k === 7 ? 'esta' : curta(s.ini).replace(' de ', '/')}</small>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
       {m.porPessoa.length > 0 && (
         <section className="card pj-bloco">
-          <h2>Quem está fazendo</h2>
+          <h2>Quem fez</h2>
           <div className="pj-pessoas">
             {m.porPessoa.map(({ id, n }) => (
               <div key={id} className="pj-pessoa">
@@ -297,34 +284,6 @@ function Detalhe({ p, onVoltar, onEditar, editando, setEditando }) {
           </div>
         </section>
       )}
-
-      <section className="pj-etapas">
-        <h2 className="section-title">Etapas</h2>
-        <form className="row add-row" onSubmit={adicionar}>
-          <input className="grow" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Nova etapa (ex.: comprar tinta, pintar a sala)" aria-label="Nova etapa" />
-          <button className="btn primary">Adicionar</button>
-        </form>
-        {etapas.length === 0 && <p className="muted small">Divida o projeto em etapas. Cada etapa vira uma tarefa: pode ter responsável e prazo, e aparece na agenda.</p>}
-        <ul className="pj-etapas-lista">
-          {pendentes.map((t) => (
-            <Etapa key={t.id} t={t} onMarcar={() => marcar(t)} onAbrir={() => setEtapa(t)} />
-          ))}
-        </ul>
-        {feitas.length > 0 && (
-          <>
-            <button type="button" className="btn ghost small pj-ver-feitas" onClick={() => setVerFeitas(!verFeitas)}>
-              <Icon name={verFeitas ? 'cima' : 'baixo'} size={16} /> Concluídas ({feitas.length})
-            </button>
-            {verFeitas && (
-              <ul className="pj-etapas-lista feitas">
-                {feitas.map((t) => (
-                  <Etapa key={t.id} t={t} onMarcar={() => marcar(t)} onAbrir={() => setEtapa(t)} />
-                ))}
-              </ul>
-            )}
-          </>
-        )}
-      </section>
 
       <div className="row pj-acoes">
         {p.status === 'concluido' ? (

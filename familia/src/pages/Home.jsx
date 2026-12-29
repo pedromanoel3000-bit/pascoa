@@ -28,11 +28,16 @@ const lerMini = () => {
   }
 }
 
-// O dia inteiro: tocar numa linha marca como feito. Com muita coisa, dá para minimizar e ver só o próximo.
+// O dia inteiro: tocar numa linha marca como feito. O que já estava feito ao abrir a tela fica junto numa linha
+// só no fim; o que é marcado agora continua no lugar, para dar para desmarcar. Com muita coisa, dá para minimizar e ver só o próximo.
 function Hoje({ linhas, proximo }) {
   const [mini, setMini] = useState(lerMini)
   const muitas = linhas.length > MUITAS
   const fechado = muitas && mini
+  const [verFeitos, setVerFeitos] = useState(false)
+  const [agora, setAgora] = useState([]) // marcados ou desmarcados desde que a tela abriu
+  const guardados = linhas.filter((l) => l.ok && !agora.includes(l.id))
+  const juntar = guardados.length > 1
   const alternar = () => {
     setMini(!mini)
     try {
@@ -41,7 +46,8 @@ function Hoje({ linhas, proximo }) {
       // sem armazenamento: vale só enquanto o app estiver aberto
     }
   }
-  const visiveis = fechado ? linhas.filter((l) => l === proximo) : linhas
+  const visiveis = fechado ? linhas.filter((l) => l === proximo) : juntar ? linhas.filter((l) => !guardados.includes(l)) : linhas
+  const linha = (l) => <LinhaDoDia key={l.id} l={l.alternar ? { ...l, alternar: () => (setAgora((x) => [...x, l.id]), l.alternar()) } : l} proxima={l === proximo} />
   return (
     <section className="hoje">
       <div className="hoje-topo">
@@ -55,9 +61,19 @@ function Hoje({ linhas, proximo }) {
           </button>
         )}
       </div>
-      {visiveis.map((l) => (
-        <LinhaDoDia key={l.id} l={l} proxima={l === proximo} />
-      ))}
+      {visiveis.map(linha)}
+      {!fechado && juntar && (
+        <>
+          <button type="button" className="dia-linha dia-feitos" aria-expanded={verFeitos} onClick={() => setVerFeitos(!verFeitos)}>
+            <span className="dia-bola ok">
+              <Icon name="check" size={18} stroke={2.8} />
+            </span>
+            <span className="dia-nome">{guardados.length} feitos</span>
+            <Icon name={verFeitos ? 'cima' : 'baixo'} size={18} stroke={2.4} />
+          </button>
+          {verFeitos && guardados.map(linha)}
+        </>
+      )}
       {linhas.length === 0 && <p className="hoje-vazio">Nada marcado para hoje.</p>}
       {fechado && !proximo && <p className="hoje-vazio">Tudo feito por hoje.</p>}
     </section>
