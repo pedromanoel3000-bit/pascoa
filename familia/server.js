@@ -759,25 +759,27 @@ const limiteLuz = createLimiter()
 setInterval(() => limiteLuz.sweep(), 3600_000).unref()
 const FALA_LUZ = { link: 'Este link não vale mais. Crie outro no Nosso Lar, em Luzes.', luz: 'Essa luz não está mais no Nosso Lar.', sem_permissao: 'Você não tem mais permissão para mexer nas luzes.', assinatura: 'A assinatura do Nosso Lar está vencida.', vencida: 'O período grátis da Tuya terminou.', cota: 'O limite grátis da Tuya deste mês acabou.' }
 async function handleLinkLuz(req, res, caminho) {
-  const dizer = (status, texto) => {
+  const [segredo, qual] = caminho.split('/')
+  const dizer = (status, texto, sem_acesso) => {
+    if (qual === 'painel') return json(res, status, { erro: texto, sem_acesso })
     res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' })
     res.end(texto)
   }
   if (!limiteLuz.hit(clientIp(req), 120, 10 * 60_000)) return dizer(429, 'Muitos toques seguidos. Espere um pouco.')
-  const [segredo, qual] = caminho.split('/')
+  const emDia = async (key) => {
+    if (billing.enabled && (await billing.avaliar(key))?.est.estado === 'bloqueada') throw new LuzError('assinatura', 402)
+  }
   try {
-    if (qual === 'android.json' && req.method === 'GET') {
-      const host = req.headers.host || ''
-      return json(res, 200, await luzes.paraAndroid(segredo, APP_URL || `${String(req.headers['x-forwarded-proto'] || 'http').split(',')[0]}://${host}`))
+    if (qual === 'painel') {
+      const body = req.method === 'POST' ? JSON.parse(await readBody(req, 10_000).catch(() => '{}')) : null
+      return json(res, 200, await luzes.painel(segredo, body, emDia))
     }
     // Abrir o link num navegador não mexe na luz: só os botões (POST, ou o app Atalhos do iPhone, que não pede uma página).
     if (req.method !== 'POST' && (req.method !== 'GET' || /text\/html/.test(req.headers.accept || ''))) return dizer(200, 'Este link é de um botão das luzes. Cole ele no app Atalhos; aberto aqui, não faz nada.')
-    dizer(200, await luzes.tocar(segredo, qual, async (key) => {
-      if (billing.enabled && (await billing.avaliar(key))?.est.estado === 'bloqueada') throw new LuzError('assinatura', 402)
-    }))
+    dizer(200, await luzes.tocar(segredo, qual, emDia))
   } catch (err) {
     if (!(err instanceof LuzError)) throw err
-    dizer(err.status, FALA_LUZ[err.code] || 'Não deu certo agora. Tente de novo.')
+    dizer(err.status, FALA_LUZ[err.code] || 'Não deu certo agora. Tente de novo.', err.code === 'link' || err.code === 'sem_permissao')
   }
 }
 
@@ -826,6 +828,7 @@ const TYPES = {
   '.svg': 'image/svg+xml',
   '.json': 'application/json',
   '.webmanifest': 'application/manifest+json',
+  '.apk': 'application/vnd.android.package-archive',
   '.png': 'image/png',
   '.webp': 'image/webp',
   '.jpg': 'image/jpeg',

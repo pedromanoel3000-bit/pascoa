@@ -207,7 +207,7 @@ export default function Luzes() {
           </label>
           {luzes.length > 0 && (
             <button type="button" className="card check linha-chave luz-abrir" onClick={() => setWidget(true)}>
-              <span className="grow">Botões na tela do celular</span>
+              <span className="grow">Luzes na tela do celular</span>
               <Icon name="direita" size={20} stroke={2.6} />
             </button>
           )}
@@ -245,9 +245,11 @@ const guardarLink = (st, v) => {
     // sem armazenamento: os links valem enquanto a janela estiver aberta
   }
 }
-const LOJA = 'https://play.google.com/store/apps/details?id=ch.rmy.android.http_shortcuts'
+// O endereço "intent" só abre no nosso aplicativo; sem ele instalado, o celular volta para o Nosso Lar em vez da Play Store.
+const ligarWidget = (link) =>
+  `intent://ligar?u=${encodeURIComponent(link.replace(/\/$/, ''))}#Intent;scheme=nossolar-luzes;package=br.com.nossolar.luzes;S.browser_fallback_url=${encodeURIComponent(location.origin + '/#luzes')};end`
 
-/** Botões das luzes na tela principal: no iPhone, pelo app Atalhos; no Android, pelo app HTTP Shortcuts. */
+/** Botões das luzes na tela principal: no Android, o nosso widget (widget-android/); no iPhone, pelo app Atalhos. */
 function Widget({ luzes, onClose }) {
   const st = useStore()
   const pedir = usePedir()
@@ -261,7 +263,7 @@ function Widget({ luzes, onClose }) {
       const r = await pedir('atalhos', { cancelar })
       guardarLink(st, r.segredo)
       setSegredo(r.segredo || '')
-      if (cancelar) toast('Os botões do celular foram cancelados')
+      if (cancelar) toast('O acesso do celular foi cancelado')
     } catch (e) {
       toast(explicar(e))
     }
@@ -276,14 +278,14 @@ function Widget({ luzes, onClose }) {
     }
   }
   return (
-    <Modal title="Botões na tela do celular" onClose={onClose}>
+    <Modal title="Luzes na tela do celular" onClose={onClose}>
       <div className="form">
         {!segredo ? (
           <>
-            <p>Coloque na tela principal do celular um botão para apagar tudo e um para cada luz, sem abrir o app.</p>
-            <p className="muted">Faça isto no próprio celular. Cada pessoa cria os seus. Se você já tinha criado em outro aparelho, os botões de lá param de funcionar.</p>
+            <p>Apague tudo ou mexa em cada luz direto da tela principal do celular, sem abrir o app.</p>
+            <p className="muted">Faça isto no próprio celular. Cada pessoa cria o seu. Se você já tinha criado em outro aparelho, o de lá para de funcionar.</p>
             <button type="button" className="btn primary big" disabled={indo} onClick={() => criar()}>
-              Criar os meus botões
+              Começar
             </button>
           </>
         ) : (
@@ -297,22 +299,23 @@ function Widget({ luzes, onClose }) {
             </div>
             {cel === 'android' ? (
               <>
+                <p>Um widget só, com “Apagar tudo” e a lista das luzes. Ele ocupa 2 por 4 espaços e dá para mudar o tamanho.</p>
                 <ol className="corrida-passos">
                   <li>
-                    Instale o app grátis{' '}
-                    <a href={LOJA} target="_blank" rel="noreferrer">
-                      HTTP Shortcuts
-                    </a>
-                    .
+                    Baixe o widget, abra o arquivo e toque em Instalar. O Android vai avisar que ele não veio da Play Store e pedir a sua permissão.
                   </li>
                   <li>
-                    Volte aqui, toque em <b>Levar os botões</b> e confirme a importação.
+                    Volte aqui e toque em <b>Ligar o widget</b>.
                   </li>
-                  <li>Na tela principal, segure o dedo num espaço vazio, abra os widgets e procure HTTP Shortcuts.</li>
-                  <li>Arraste o widget, escolha “Apagar tudo” ou uma luz. Repita para os outros.</li>
+                  <li>
+                    No aplicativo que abrir, toque em <b>Colocar na tela principal</b>.
+                  </li>
                 </ol>
-                <a className="btn primary big" href={`http-shortcuts://import?url=${encodeURIComponent(link('android.json'))}`}>
-                  Levar os botões
+                <a className="btn ghost big" href="/nosso-lar-luzes.apk" download>
+                  Baixar o widget
+                </a>
+                <a className="btn primary big" href={ligarWidget(link(''))}>
+                  Ligar o widget
                 </a>
               </>
             ) : (
@@ -335,9 +338,9 @@ function Widget({ luzes, onClose }) {
                 ))}
               </>
             )}
-            <p className="muted small">Quem tiver um destes links consegue mexer nas luzes. Não mande para ninguém. Se perder o celular, cancele aqui.</p>
-            <button type="button" className="btn ghost" disabled={indo} onClick={() => confirm('Cancelar os seus botões? Os que estão na tela do celular param de funcionar.') && criar(true)}>
-              Cancelar os meus botões
+            <p className="muted small">{cel === 'android' ? 'Quem estiver com o seu celular consegue mexer nas luzes pelo widget.' : 'Quem tiver um destes links consegue mexer nas luzes. Não mande para ninguém.'} Se perder o celular, abra esta tela em outro aparelho e toque em Começar: o acesso do perdido para na hora.</p>
+            <button type="button" className="btn ghost" disabled={indo} onClick={() => confirm('Cancelar? O que está na tela principal do celular para de funcionar.') && criar(true)}>
+              Cancelar o acesso deste celular
             </button>
           </>
         )}

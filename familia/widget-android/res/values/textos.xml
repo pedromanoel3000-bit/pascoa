@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app">Luzes do Nosso Lar</string>
+    <string name="widget">Luzes da casa</string>
+    <string name="sobre">Apagar tudo e cada luz, direto da tela principal</string>
+    <string name="luzes">Luzes</string>
+    <string name="atualizar">Atualizar as luzes</string>
+    <string name="apagar_tudo">Apagar tudo</string>
+    <string name="apagada">Apagada</string>
+    <string name="acesa">Acesa</string>
+    <string name="sem_conexao">Sem conexão</string>
+    <style name="Tela" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/fundo</item>
+        <item name="android:statusBarColor">@color/fundo</item>
+        <item name="android:navigationBarColor">@color/fundo</item>
+        <item name="android:windowLightStatusBar">@bool/claro</item>
+    </style>
+    <bool name="claro">true</bool>
+    <color name="fundo">#fff2e8</color>
+    <color name="cartao">#ffffff</color>
+    <color name="texto">#43202f</color>
+    <color name="suave">#7d5f6a</color>
+    <color name="forte">#43202f</color>
+    <color name="no_forte">#ffffff</color>
+    <color name="aceso">#ffd873</color>
+    <color name="no_aceso">#43202f</color>
+    <color name="toque">#2643202f</color>
+</resources>
