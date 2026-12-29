@@ -41,7 +41,13 @@ function motivo(code) {
   return 'tuya'
 }
 
-export function createLuzes({ read, write, fetchFn = fetch, centrais = CENTRAIS, now = Date.now }) {
+const sha = (t) => crypto.createHash('sha256').update(t).digest('hex')
+/** Nome curto de uma luz nos links. */
+const curto = (id) => sha(id).slice(0, 10)
+/** O app de Android pede um UUID por botão; sendo sempre o mesmo, importar de novo atualiza em vez de repetir. */
+const uuid = (t) => sha(t).replace(/^(.{8})(.{4}).(.{3}).(.{3})(.{12}).*$/, '$1-$2-4$3-8$4-$5')
+
+export function createLuzes({ read, write, acesso, fetchFn = fetch, centrais = CENTRAIS, now = Date.now }) {
   const tokens = new Map() // conta da Tuya -> { token, vence }
   const cache = new Map() // família -> { em, aparelhos }
   const cfgs = new Map()
@@ -122,7 +128,7 @@ export function createLuzes({ read, write, fetchFn = fetch, centrais = CENTRAIS,
   // Cada luz com o nome e a escolha da família. Quem não é o dono só recebe as luzes escolhidas.
   const ver = (cfg, lista, dono) =>
     lista
-      .map(({ luz, ...l }) => ({ ...l, nome: cfg.itens?.[l.id]?.nome || l.nome, original: l.nome, usar: cfg.itens?.[l.id]?.usar ?? luz }))
+      .map(({ luz, ...l }) => ({ ...l, curto: curto(l.id), nome: cfg.itens?.[l.id]?.nome || l.nome, original: l.nome, usar: cfg.itens?.[l.id]?.usar ?? luz }))
       .filter((l) => dono || l.usar)
 
   const podeUsar = (cfg, gate) => gate.role === 'owner' || !Array.isArray(cfg.quem) || (!!gate.member && cfg.quem.includes(gate.member))
@@ -135,6 +141,22 @@ export function createLuzes({ read, write, fetchFn = fetch, centrais = CENTRAIS,
     if (!cfg) return { ligada: false, dono }
     if (!podeUsar(cfg, gate)) return { ligada: true, dono, pode: false }
     return { ligada: true, dono, pode: true, luzes: ver(cfg, await aparelhos(key, cfg, novo, vale), dono), ...(dono && { quem: cfg.quem || null }) }
+  }
+
+  const esquecerAtalhos = async (cfg) => {
+    for (const h of Object.values(cfg?.atalhos || {})) await write('luzatalho-' + h, null)
+  }
+
+  // De quem é o link, se ele ainda vale: a pessoa continua na família e pode mexer nas luzes.
+  async function donoDoLink(segredo) {
+    if (!/^[\w-]{32}$/.test(segredo)) throw new LuzError('link', 404)
+    const h = sha(segredo)
+    const r = await read('luzatalho-' + h)
+    const cfg = r && (await cfgDe(r.key))
+    const gate = cfg?.atalhos?.[r.account] === h ? await acesso(r.account, r.key) : null
+    if (!gate) throw new LuzError('link', 404)
+    if (!podeUsar(cfg, gate)) throw new LuzError('sem_permissao', 403)
+    return { key: r.key, cfg, gate }
   }
 
   const acoes = {
@@ -155,7 +177,7 @@ export function createLuzes({ read, write, fetchFn = fetch, centrais = CENTRAIS,
             continue
           }
           const antes = await cfgDe(key)
-          const cfg = await gravar(key, { id, segredo, base, quem: antes?.quem || null, itens: antes?.itens || {} })
+          const cfg = await gravar(key, { id, segredo, base, quem: antes?.quem || null, itens: antes?.itens || {}, atalhos: antes?.atalhos || {} })
           cache.set(key, { em: now(), lista })
           return resposta(key, cfg, gate)
         } catch (err) {
@@ -210,8 +232,29 @@ export function createLuzes({ read, write, fetchFn = fetch, centrais = CENTRAIS,
       return resposta(key, await gravar(key, { ...cfg, itens: { ...cfg.itens, ...itens }, quem }), gate)
     },
 
+    // Links secretos para botões fora do app (tela principal do celular). Um conjunto por conta; criar de novo cancela o anterior.
+    async atalhos(key, gate, body) {
+      const cfg = await cfgDe(key)
+      if (!cfg) throw new LuzError('desligada', 404)
+      if (!podeUsar(cfg, gate)) throw new LuzError('sem_permissao', 403)
+      const antigo = cfg.atalhos?.[gate.account]
+      const { [gate.account]: _, ...outros } = cfg.atalhos || {}
+      if (body.cancelar === true) {
+        await gravar(key, { ...cfg, atalhos: outros })
+        if (antigo) await write('luzatalho-' + antigo, null)
+        return { ok: true }
+      }
+      const segredo = crypto.randomBytes(24).toString('base64url')
+      const h = sha(segredo) // só o hash é guardado
+      await write('luzatalho-' + h, { key, account: gate.account })
+      await gravar(key, { ...cfg, atalhos: { ...outros, [gate.account]: h } })
+      if (antigo) await write('luzatalho-' + antigo, null)
+      return { segredo }
+    },
+
     async desconectar(key, gate) {
       soDono(gate)
+      await esquecerAtalhos(await cfgDe(key))
       await gravar(key, null)
       cache.delete(key)
       return { ligada: false, dono: true }
@@ -219,13 +262,46 @@ export function createLuzes({ read, write, fetchFn = fetch, centrais = CENTRAIS,
   }
 
   return {
+    /** Um toque num botão de fora do app. `liberado(key)`: confere a assinatura. Devolve a frase para mostrar. */
+    async tocar(segredo, qual, liberado = async () => {}) {
+      const { key, cfg, gate } = await donoDoLink(segredo)
+      await liberado(key)
+      if (qual === 'apagar-tudo') {
+        const luzes = ver(cfg, await aparelhos(key, cfg, false, VALE_INICIO_MS), false).filter((l) => l.online).map((l) => l.id)
+        const r = await acoes.mudar(key, gate, { luzes, acesa: false })
+        return r.falhas.length ? `${r.falhas.length} não ${r.falhas.length === 1 ? 'respondeu' : 'responderam'}` : 'Tudo apagado'
+      }
+      // Para inverter é preciso saber como a luz está agora, e não há 2 minutos.
+      const l = ver(cfg, await aparelhos(key, cfg, true), false).find((x) => curto(x.id) === qual)
+      if (!l) throw new LuzError('luz', 404)
+      if (!l.online) return `${l.nome}: sem conexão`
+      const r = await acoes.mudar(key, gate, { luzes: [l.id], acesa: !l.acesa })
+      return `${l.nome}: ${r.falhas.length ? 'não respondeu' : l.acesa ? 'apagada' : 'acesa'}`
+    },
+
+    /** Todos os botões no formato de importação do app HTTP Shortcuts (Android). */
+    async paraAndroid(segredo, origem) {
+      const { key, cfg } = await donoDoLink(segredo)
+      const botao = (qual, name, iconName) => ({
+        id: uuid(`${key}:${qual}`), name, iconName, executionType: 'http', method: 'POST', url: `${origem}/api/luz/${segredo}/${qual}`, timeout: 90_000,
+        excludeFromHistory: true, responseHandling: { uiType: 'toast', successOutput: 'response', failureOutput: 'simple' },
+      })
+      const luzes = ver(cfg, await aparelhos(key, cfg, false, VALE_INICIO_MS), false)
+      return {
+        version: 90, compatibilityVersion: 90,
+        categories: [{ id: uuid(key), name: 'Luzes da casa', layoutType: 'medium_grid', shortcuts: [botao('apagar-tudo', 'Apagar tudo', 'flat_color_power'), ...luzes.map((l) => botao(curto(l.id), l.nome, 'flat_color_lightbulb'))] }],
+      }
+    },
+
     async acao(nome, key, gate, body) {
       if (!Object.hasOwn(acoes, nome)) throw new LuzError('nao_existe', 404)
       if (!gate.account) throw new LuzError('sem_conta', 403)
       return acoes[nome](key, gate, body)
     },
     async apagarFamilia(key) {
-      if (await cfgDe(key)) await gravar(key, null)
+      const cfg = await cfgDe(key)
+      await esquecerAtalhos(cfg)
+      if (cfg) await gravar(key, null)
       cfgs.delete(key)
       cache.delete(key)
     },

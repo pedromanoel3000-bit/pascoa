@@ -506,3 +506,5 @@ input[type='checkbox']:not(.switch):checked::before { border-color: var(--pos); 
 .luz-w-grade button.on svg { opacity: 1; }
 .luz-w-grade button:disabled { opacity: .55; }
 @media (max-width: 379px) { .luz-w-grade button svg { display: none; } }
+.luz-abrir { width: 100%; text-align: left; font-size: inherit; color: inherit; }
+.corrida-passos a { text-decoration: underline; font-weight: 600; }

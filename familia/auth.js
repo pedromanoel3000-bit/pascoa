@@ -347,6 +347,12 @@ export function createAuth({ read, write, clientId = '', getJwks = null, mailer 
       return { ok: true, account: a.id, role: e.role, member: e.member || null }
     },
 
+    /** O acesso atual de uma conta à família, sem sessão (links das luzes). Null se ela saiu ou foi removida. */
+    async acesso(id, key) {
+      const e = (await get('fam-' + key))?.accounts[id]
+      return e ? { ok: true, account: id, role: e.role, member: e.member || null } : null
+    },
+
     // Passa a família a exigir conta. Só quem já tem acesso (pelo código) pode fazer isso.
     claim: (a, key, member) =>
       lock('fam-' + key, async () => {

@@ -161,6 +161,7 @@ export function LuzesNoInicio() {
 export default function Luzes() {
   const { d, setD, erro, carregar, mudar, indo, luzes, n, resumo, apagarTudo, apagando } = useLuzes()
   const [ajustando, setAjustando] = useState(false)
+  const [widget, setWidget] = useState(false)
   const st = useStore()
   const noInicio = !lerInicio(byId(st, idInicio(st.me))).ocultas.includes('luzes')
   return (
@@ -175,7 +176,7 @@ export default function Luzes() {
         </div>
       )}
       {!d && !erro && <p className="card vazio">Procurando as luzes…</p>}
-      {d && !d.ligada && (d.dono ? <Conectar onPronto={(r) => (setD(r), mostrarNoInicio(true), setAjustando(true))} /> : <p className="card vazio">As luzes ainda não foram ligadas ao app. Quem criou a família pode fazer isso nesta tela.</p>)}
+      {d && !d.ligada && (d.dono ? <Conectar onPronto={(r) => (setD(r), setAjustando(true))} /> : <p className="card vazio">As luzes ainda não foram ligadas ao app. Quem criou a família pode fazer isso nesta tela.</p>)}
       {d?.ligada && !d.pode && <p className="card vazio">{MOTIVOS.sem_permissao}</p>}
       {d?.pode && (
         <>
@@ -204,6 +205,12 @@ export default function Luzes() {
             <span className="grow">Mostrar as luzes no Início</span>
             <input type="checkbox" role="switch" className="switch" checked={noInicio} onChange={() => mostrarNoInicio(!noInicio)} />
           </label>
+          {luzes.length > 0 && (
+            <button type="button" className="card check linha-chave luz-abrir" onClick={() => setWidget(true)}>
+              <span className="grow">Botões na tela do celular</span>
+              <Icon name="direita" size={20} stroke={2.6} />
+            </button>
+          )}
           <div className="row">
             <button type="button" className="btn ghost" onClick={() => carregar(true)}>
               Atualizar
@@ -216,8 +223,126 @@ export default function Luzes() {
           </div>
         </>
       )}
+      {widget && <Widget luzes={luzes} onClose={() => setWidget(false)} />}
       {ajustando && d?.pode && <Ajustar d={d} onMudou={setD} onClose={() => setAjustando(false)} />}
     </div>
+  )
+}
+
+// O segredo dos links fica só neste aparelho (o servidor guarda apenas o hash), para dar para copiar os outros botões depois.
+const chaveLink = (st) => `nosso-lar-luz-link-${st.family}-${st.me}`
+const lerLink = (st) => {
+  try {
+    return localStorage.getItem(chaveLink(st)) || ''
+  } catch {
+    return ''
+  }
+}
+const guardarLink = (st, v) => {
+  try {
+    v ? localStorage.setItem(chaveLink(st), v) : localStorage.removeItem(chaveLink(st))
+  } catch {
+    // sem armazenamento: os links valem enquanto a janela estiver aberta
+  }
+}
+const LOJA = 'https://play.google.com/store/apps/details?id=ch.rmy.android.http_shortcuts'
+
+/** Botões das luzes na tela principal: no iPhone, pelo app Atalhos; no Android, pelo app HTTP Shortcuts. */
+function Widget({ luzes, onClose }) {
+  const st = useStore()
+  const pedir = usePedir()
+  const [segredo, setSegredo] = useState(() => lerLink(st))
+  const [cel, setCel] = useState(/android/i.test(navigator.userAgent) ? 'android' : 'iphone')
+  const [indo, setIndo] = useState(false)
+  const link = (qual) => `${location.origin}/api/luz/${segredo}/${qual}`
+  const criar = async (cancelar = false) => {
+    setIndo(true)
+    try {
+      const r = await pedir('atalhos', { cancelar })
+      guardarLink(st, r.segredo)
+      setSegredo(r.segredo || '')
+      if (cancelar) toast('Os botões do celular foram cancelados')
+    } catch (e) {
+      toast(explicar(e))
+    }
+    setIndo(false)
+  }
+  const copiar = async (nome, qual) => {
+    try {
+      await navigator.clipboard.writeText(link(qual))
+      toast(`Link copiado: ${nome}`)
+    } catch {
+      prompt('Copie o link:', link(qual))
+    }
+  }
+  return (
+    <Modal title="Botões na tela do celular" onClose={onClose}>
+      <div className="form">
+        {!segredo ? (
+          <>
+            <p>Coloque na tela principal do celular um botão para apagar tudo e um para cada luz, sem abrir o app.</p>
+            <p className="muted">Faça isto no próprio celular. Cada pessoa cria os seus. Se você já tinha criado em outro aparelho, os botões de lá param de funcionar.</p>
+            <button type="button" className="btn primary big" disabled={indo} onClick={() => criar()}>
+              Criar os meus botões
+            </button>
+          </>
+        ) : (
+          <>
+            <div className="segmented" role="group" aria-label="Celular">
+              {[['iphone', 'iPhone'], ['android', 'Android']].map(([v, nome]) => (
+                <button type="button" key={v} className={cel === v ? 'on' : ''} aria-pressed={cel === v} onClick={() => setCel(v)}>
+                  {nome}
+                </button>
+              ))}
+            </div>
+            {cel === 'android' ? (
+              <>
+                <ol className="corrida-passos">
+                  <li>
+                    Instale o app grátis{' '}
+                    <a href={LOJA} target="_blank" rel="noreferrer">
+                      HTTP Shortcuts
+                    </a>
+                    .
+                  </li>
+                  <li>
+                    Volte aqui, toque em <b>Levar os botões</b> e confirme a importação.
+                  </li>
+                  <li>Na tela principal, segure o dedo num espaço vazio, abra os widgets e procure HTTP Shortcuts.</li>
+                  <li>Arraste o widget, escolha “Apagar tudo” ou uma luz. Repita para os outros.</li>
+                </ol>
+                <a className="btn primary big" href={`http-shortcuts://import?url=${encodeURIComponent(link('android.json'))}`}>
+                  Levar os botões
+                </a>
+              </>
+            ) : (
+              <>
+                <ol className="corrida-passos">
+                  <li>Copie abaixo o link de um botão.</li>
+                  <li>
+                    Abra o app <b>Atalhos</b>, toque em <b>+</b> e adicione a ação <b>Obter conteúdo de URL</b>. Cole o link no campo URL.
+                  </li>
+                  <li>Dê um nome ao atalho, como “Apagar tudo”, e toque em OK. Repita para cada luz que quiser.</li>
+                  <li>Na tela principal, segure o dedo num espaço vazio, adicione um widget e escolha Atalhos.</li>
+                </ol>
+                {[{ nome: 'Apagar tudo', curto: 'apagar-tudo' }, ...luzes].map((l) => (
+                  <div key={l.curto} className="luz-item">
+                    <b className="grow">{l.nome}</b>
+                    <button type="button" className="btn ghost" aria-label={`Copiar o link: ${l.nome}`} onClick={() => copiar(l.nome, l.curto)}>
+                      Copiar link
+                    </button>
+                  </div>
+                ))}
+              </>
+            )}
+            <p className="muted small">Quem tiver um destes links consegue mexer nas luzes. Não mande para ninguém. Se perder o celular, cancele aqui.</p>
+            <button type="button" className="btn ghost" disabled={indo} onClick={() => confirm('Cancelar os seus botões? Os que estão na tela do celular param de funcionar.') && criar(true)}>
+              Cancelar os meus botões
+            </button>
+          </>
+        )}
+      </div>
+    </Modal>
   )
 }
 
