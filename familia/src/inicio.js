@@ -23,6 +23,7 @@ export const ATALHOS = {
   localizacao: ['#locator', 'locator', 'Localização', '#e5484d', 'Abrir'],
   notas: ['#notes', 'notes', 'Notas', '#ad7f00', 'Abrir'],
   familia: ['#settings', 'ajustes', 'Configurações', '#6e6c80', 'Abrir'],
+  luzes: ['#luzes', 'luz', 'Luzes', '#ad7f00', 'Abrir'],
   avisos: ['#notifications', 'bell', 'Notificações', '#f76b15', 'Abrir'],
 }
 export const ATALHOS_PADRAO = ['evento', 'tarefa', 'compras', 'mensagem', 'gasto']

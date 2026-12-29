@@ -31,6 +31,7 @@ import Mural from './pages/Mural.jsx'
 import Notifications, { unreadNotifs, usePendingReads } from './pages/Notifications.jsx'
 import Settings from './pages/Settings.jsx'
 import Projetos from './pages/Projetos.jsx'
+import Luzes from './pages/Luzes.jsx'
 import Mais, { useMais } from './pages/Mais.jsx'
 import { unreadCount } from './pages/Chat.jsx'
 
@@ -46,6 +47,7 @@ export const PAGES = {
   chat: { label: 'Chat', ic: 'chat', cor: 'azul', C: Chat },
   mural: { label: 'Mural', ic: 'pin', cor: 'comida', C: Mural },
   photos: { label: 'Fotos', ic: 'photos', cor: 'compras', C: Photos },
+  luzes: { label: 'Luzes', ic: 'luz', cor: 'comida', C: Luzes },
   notes: { label: 'Notas', ic: 'notes', cor: 'compras', C: Notes },
   contacts: { label: 'Contatos', ic: 'contacts', cor: 'azul', C: Contacts },
   projetos: { label: 'Projetos', ic: 'projetos', cor: 'contas', C: Projetos },

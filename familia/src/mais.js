@@ -1,5 +1,5 @@
 // A tela Mais: o que cada pessoa usa muito fica em cima, o resto embaixo, e dá para esconder.
-export const TELAS_MAIS = ['tasks', 'budget', 'treino', 'chat', 'mural', 'photos', 'notes', 'contacts', 'projetos', 'wishes', 'locator', 'settings']
+export const TELAS_MAIS = ['tasks', 'budget', 'treino', 'chat', 'mural', 'photos', 'luzes', 'notes', 'contacts', 'projetos', 'wishes', 'locator', 'settings']
 const EM_CIMA = ['tasks', 'budget', 'treino', 'chat', 'mural', 'photos']
 export const LUGARES = { cima: 'Em cima', baixo: 'Embaixo', fora: 'Escondida' }
 
