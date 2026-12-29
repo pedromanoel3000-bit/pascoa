@@ -508,3 +508,5 @@ input[type='checkbox']:not(.switch):checked::before { border-color: var(--pos); 
 @media (max-width: 379px) { .luz-w-grade button svg { display: none; } }
 .luz-abrir { width: 100%; text-align: left; font-size: inherit; color: inherit; }
 .corrida-passos a { text-decoration: underline; font-weight: 600; }
+.luz-atalhos summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+.luz-atalhos[open] { display: grid; gap: 12px; }
