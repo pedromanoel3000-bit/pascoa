@@ -9,6 +9,8 @@ import * as D from '../dieta.js'
 import { useDieta } from './Dieta.jsx'
 import { SLOTS } from './Meals.jsx'
 import { toggleTask } from './Tasks.jsx'
+import { corridaDoDia, quemCorre, resumo } from '../corrida.js'
+import { correu, marcarCorrida } from './Corrida.jsx'
 
 // O dia inteiro numa lista só: compromissos, refeições e tarefas. Usado no Início e na Agenda.
 
@@ -103,6 +105,13 @@ export function montarDia(st, dieta, dia, quem = [], comRefeicoes = true) {
   } else if (!quem.length) {
     for (const m of list(st, 'meal').filter((m) => m.date === dia).sort((a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot)))
       linhas.push({ id: 'r' + m.id, tipo: 'refeicao', nome: m.slot, prato: m.title, ic: icDaRefeicao(m.slot), cor: 'comida', titulo: m.title, hora: horaDaRefeicao(m.slot), gente: m.cozinha ? [m.cozinha] : [], ok: !!m.feito, alternar: () => (vibrate(), update(m.id, { feito: !m.feito })) })
+  }
+
+  const corrida = corridaDoDia(dieta?.corrida, dia)
+  const correm = corrida ? quemCorre(dieta).filter((x) => !quem.length || quem.includes(x.membro)) : []
+  if (correm.length) {
+    const ok = correm.every((x) => correu(st, dieta, dia, x))
+    linhas.push({ id: 'corrida', tipo: 'corrida', ic: 'corrida', cor: 'azul', titulo: `Corrida: ${resumo(corrida.partes)}`, hora: null, gente: correm.map((x) => x.membro), ok, alternar: () => marcarCorrida(dieta, dia, correm, !ok) })
   }
 
   for (const t of tarefasDoDia(st, dia, hoje)) {

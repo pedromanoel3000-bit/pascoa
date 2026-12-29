@@ -10,6 +10,8 @@ import { jaNaLista, ModoCozinha, paraCompras } from './Receitas.jsx'
 import Meals from './Meals.jsx'
 import { TopoComida } from './Comida.jsx'
 import { icDaRefeicao } from './Dia.jsx'
+import Corrida, { CartaoCorrida } from './Corrida.jsx'
+import { corridaDoDia } from '../corrida.js'
 
 // Dieta: aparece no lugar de Refeições para quem tem um plano (ver src/dieta.js). Uma folha só, com uma coluna por pessoa.
 
@@ -18,7 +20,7 @@ export const useDieta = () => {
   return D.planoAtivo(list(st, 'dietaPlano'), st.me)
 }
 
-const ABAS = [['hoje', 'Hoje'], ['semana', 'Semana'], ['receitas', 'Receitas'], ['peso', 'Peso']]
+const ABAS = [['hoje', 'Hoje'], ['corrida', 'Corrida'], ['semana', 'Semana'], ['receitas', 'Receitas'], ['peso', 'Peso']]
 const semQtd = (t) => t.replace(/\s*\(.*\)\s*$/, '')
 const kg = (x) => x.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const dm = (d) => `${d.slice(8)}/${d.slice(5, 7)}`
@@ -57,13 +59,14 @@ function useAgora() {
 
 export default function Dieta() {
   const p = useDieta()
-  const [aba, setAba] = useState('hoje')
+  const [escolhida, setAba] = useState(() => (location.hash === '#meals/corrida' ? 'corrida' : 'hoje'))
   const [outroDia, setOutroDia] = useState(null) // null = hoje
   const [receita, setReceita] = useState(null)
   const [antigo, setAntigo] = useState(false)
   const [soEu, setSoEu] = useState(lerSoEu)
   const agora = useAgora()
   if (!p) return null
+  const aba = escolhida === 'corrida' && !p.corrida ? 'hoje' : escolhida
 
   if (antigo) {
     return (
@@ -83,7 +86,7 @@ export default function Dieta() {
   return (
     <div className="page dt">
       <TopoComida aba="meals" />
-      <Filtros rotulo="Partes da dieta" opcoes={ABAS} valor={aba} onEscolher={setAba} />
+      <Filtros rotulo="Partes da dieta" opcoes={ABAS.filter(([k]) => k !== 'corrida' || p.corrida)} valor={aba} onEscolher={setAba} />
       {aba === 'hoje' && (
         <Hoje
           p={p}
@@ -103,6 +106,7 @@ export default function Dieta() {
           }}
         />
       )}
+      {aba === 'corrida' && <Corrida p={p} soEu={soEu} />}
       {aba === 'semana' && <Semana p={p} />}
       {aba === 'receitas' && <Receitas p={p} atual={receita} onEscolher={setReceita} onAntigo={() => setAntigo(true)} />}
       {aba === 'peso' && <Peso p={p} hoje={hoje} />}
@@ -124,7 +128,7 @@ function Filtros({ rotulo, opcoes, valor, onEscolher }) {
 }
 
 /** Botão redondo com a letra da pessoa: vazio = falta, cheio = feito. */
-function Marca({ pessoa, membro, ligada, rotulo, onClick }) {
+export function Marca({ pessoa, membro, ligada, rotulo, onClick }) {
   return (
     <button type="button" className={'marca' + (ligada ? ' on' : '')} style={{ '--av': membro?.color || 'var(--primary)' }} aria-pressed={ligada} aria-label={rotulo} onClick={onClick}>
       {ligada ? <Icon name="check" size={18} stroke={3} /> : pessoa.nome[0].toUpperCase()}
@@ -195,6 +199,7 @@ function Hoje({ p, dia, hoje, hora, soEu, mudarSoEu, irPara, onReceita }) {
   }
   const treinos = vis.filter((x) => x.treinos?.[w]).map((x) => `${x.nome}: ${minusculo(x.treinos[w])}.`)
   const nomeTreino = p.treino?.nome || 'Treino'
+  const corrida = corridaDoDia(p.corrida, dia)
 
   return (
     <>
@@ -290,6 +295,8 @@ function Hoje({ p, dia, hoje, hora, soEu, mudarSoEu, irPara, onReceita }) {
             </section>
           )
         })}
+
+      {corrida && <CartaoCorrida key={dia} p={p} treino={corrida} soEu={soEu} />}
 
       <section className="card ref">
         <div className="ref-topo">
@@ -762,7 +769,7 @@ export function ImportarDieta({ texto, onClose }) {
   const problema = ids.some((i) => !i) ? 'Escolha quem é cada pessoa.' : new Set(ids).size < ids.length ? 'Cada porção precisa ser de uma pessoa diferente.' : !ids.includes(st.me) ? 'Você precisa ser uma das pessoas do plano.' : ''
   const ligar = (e) => {
     e.preventDefault()
-    const novo = D.ligarPlano(plano, quem, list(st, 'dietaPeso').concat(list(st, 'dietaMarca')), uid())
+    const novo = D.ligarPlano(plano, quem, list(st, 'dietaPeso').concat(list(st, 'dietaMarca'), list(st, 'dietaPlano')), uid(), list(st, 'dietaPlano'))
     save('dietaPlano', novo)
     for (const x of plano.pesos || []) {
       const id = D.idPeso(novo, x.date, x.pessoa)

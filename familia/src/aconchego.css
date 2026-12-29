@@ -476,3 +476,11 @@ input[type='checkbox']:not(.switch):checked::before { border-color: var(--pos); 
 .tr-escolha .grow { display: flex; flex-direction: column; gap: 2px; }
 .tr-escolha b { font-family: var(--titulo); font-size: 1.25rem; font-weight: 600; line-height: 1.15; }
 .tr-escolha small { font-size: .9375rem; }
+
+/* ---------- Corrida ---------- */
+.corrida-quando::first-letter { text-transform: uppercase; }
+.corrida-quando { display: inline-block; }
+.corrida-esta { display: block; font-family: 'Figtree', system-ui, sans-serif; font-weight: 500; font-size: 1rem; color: var(--muted); }
+.corrida-passos { margin: 0; padding: 0; list-style: none; counter-reset: passo; display: flex; flex-direction: column; gap: 10px; font-size: 1.0625rem; }
+.corrida-passos li { counter-increment: passo; position: relative; padding: 3px 0 3px 42px; min-height: 30px; }
+.corrida-passos li::before { content: counter(passo); position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 50%; background: var(--azul); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 1rem; }

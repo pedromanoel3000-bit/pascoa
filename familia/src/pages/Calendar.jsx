@@ -58,6 +58,7 @@ export default function Calendar() {
 
   const abrir = (l, dia) => {
     if (l.tipo === 'refeicao') return (location.hash = '#meals')
+    if (l.tipo === 'corrida') return (location.hash = '#meals/corrida')
     if (l.tipo === 'tarefa') return setTarefa(l.item)
     if (l.item.birthday) return l.item.members?.[0] ? (location.hash = '#wishes/' + l.item.members[0]) : undefined
     setDiaAberto(dia || null)
@@ -233,8 +234,9 @@ function Atrasados({ atrasos, onAbrir }) {
 // Os próximos 60 dias que têm algum compromisso ou tarefa (sem as refeições, que são todo dia).
 function Proximos({ quem, onAbrir }) {
   const st = useStore()
+  const dieta = useDieta()
   const dias = Array.from({ length: 60 }, (_, i) => addDays(today(), i))
-    .map((d) => ({ d, ...montarDia(st, null, d, quem, false) }))
+    .map((d) => ({ d, ...montarDia(st, dieta, d, quem, false) }))
     .filter((x) => x.linhas.length)
   if (!dias.length) return <p className="card vazio">Nada nos próximos 60 dias.</p>
   return dias.map((x) => (
