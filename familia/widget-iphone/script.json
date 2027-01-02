@@ -1,0 +1,10 @@
+{
+  "name": "Luzes do Nosso Lar",
+  "description": "Apagar tudo e cada luz, direto da tela principal",
+  "icon": "lightbulb.fill",
+  "color": "#ffd873",
+  "version": "1.0.0",
+  "entry": "index.tsx",
+  "runInApp": false,
+  "remoteResource": null
+}

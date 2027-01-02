@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
+    android:background="@drawable/painel" android:padding="10dp" android:clipToOutline="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="6dp">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/luzes" android:textSize="20sp" android:textStyle="bold" android:textColor="@color/texto" android:maxLines="1" />
+            <TextView android:id="@+id/resumo" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="1 acesa" android:textSize="13sp" android:textColor="@color/suave" android:maxLines="2" android:ellipsize="end" />
+        </LinearLayout>
+        <ImageView android:id="@+id/atualizar" android:layout_width="40dp" android:layout_height="40dp" android:padding="9dp" android:src="@drawable/atualizar" android:background="@drawable/redondo" android:contentDescription="@string/atualizar" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="8dp" android:orientation="vertical">
+<LinearLayout
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="54dp"
+    android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/linha_acesa"
+    android:paddingStart="10dp" android:paddingEnd="8dp" android:paddingTop="7dp" android:paddingBottom="7dp" android:layout_marginBottom="6dp">
+    <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/luz_acesa" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:layout_marginStart="8dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="2" android:ellipsize="end" android:textSize="15sp" android:textColor="@color/no_aceso" android:fontFamily="sans-serif-medium" android:text="Sala" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textSize="13sp" android:textColor="@color/no_aceso" android:text="@string/acesa" />
+    </LinearLayout>
+</LinearLayout>
+<LinearLayout
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="54dp"
+    android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/linha_apagada"
+    android:paddingStart="10dp" android:paddingEnd="8dp" android:paddingTop="7dp" android:paddingBottom="7dp" android:layout_marginBottom="6dp">
+    <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/luz_apagada" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:layout_marginStart="8dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="2" android:ellipsize="end" android:textSize="15sp" android:textColor="@color/texto" android:fontFamily="sans-serif-medium" android:text="Cozinha" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textSize="13sp" android:textColor="@color/suave" android:text="@string/apagada" />
+    </LinearLayout>
+</LinearLayout>
+<LinearLayout
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="54dp"
+    android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/linha_apagada"
+    android:paddingStart="10dp" android:paddingEnd="8dp" android:paddingTop="7dp" android:paddingBottom="7dp" android:layout_marginBottom="6dp">
+    <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/luz_apagada" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:layout_marginStart="8dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="2" android:ellipsize="end" android:textSize="15sp" android:textColor="@color/texto" android:fontFamily="sans-serif-medium" android:text="Quarto" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textSize="13sp" android:textColor="@color/suave" android:text="@string/apagada" />
+    </LinearLayout>
+</LinearLayout>
+    </LinearLayout>
+    <TextView android:id="@+id/apagar_tudo" android:layout_width="match_parent" android:layout_height="48dp" android:background="@drawable/botao" android:gravity="center" android:text="@string/apagar_tudo" android:textSize="16sp" android:fontFamily="sans-serif-medium" android:textColor="@color/no_forte" android:maxLines="1" />
+</LinearLayout>
