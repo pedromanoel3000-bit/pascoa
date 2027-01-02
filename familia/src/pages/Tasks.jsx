@@ -45,7 +45,7 @@ export function pularTarefa(task) {
 }
 
 /** Pergunta, para uma tarefa que se repete, se apaga só esta vez ou esta e as próximas. */
-function ApagarTarefa({ task, onClose }) {
+export function ApagarTarefa({ task, onClose }) {
   const proxima = nextTaskDue(task)
   const desfazer = (nova) => ({
     label: 'Desfazer',

@@ -2,7 +2,7 @@ import { byId, getState, list, save, update, useStore } from '../store.js'
 import { eventsOn, fmtDate, responsaveis, today } from '../utils.js'
 import { Avatar } from '../ui.jsx'
 import { Icon } from '../icons.jsx'
-import { toast, vibrate } from '../toast.jsx'
+import { SwipeAcoes, toast, vibrate } from '../toast.jsx'
 import { concluirEvento, feito, reabrirEvento } from '../eventos.js'
 import { ehConta } from '../radar.js'
 import * as D from '../dieta.js'
@@ -127,8 +127,16 @@ export function montarDia(st, dieta, dia, quem = [], comRefeicoes = true) {
   return { linhas, proximo, faltam }
 }
 
-/** Uma linha do dia. Sem `onAbrir`, tocar em qualquer lugar marca; com ele, o círculo marca e o nome abre. */
-export function LinhaDoDia({ l, proxima, onAbrir, comData }) {
+/**
+ * Uma linha do dia. Sem `onAbrir`, tocar em qualquer lugar marca; com ele, o círculo marca e o nome abre.
+ * Com `acoes` ([{ rotulo, ic, perigo, run }]), arrastar a linha para a esquerda mostra esses botões.
+ */
+export function LinhaDoDia({ l, proxima, onAbrir, comData, acoes }) {
+  const linha = <Linha l={l} proxima={proxima} onAbrir={onAbrir} comData={comData} />
+  return acoes?.length ? <SwipeAcoes acoes={acoes}>{linha}</SwipeAcoes> : linha
+}
+
+function Linha({ l, proxima, onAbrir, comData }) {
   const st = useStore()
   const bola = (
     <span className={'dia-bola' + (l.ok ? ' ok' : '')} style={{ '--cor': `var(--${l.cor})` }}>

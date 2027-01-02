@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { byId, list, remove, save, update, useStore } from '../store.js'
+import { byId, getState, list, remove, save, update, useStore } from '../store.js'
 import { addDays, describeRepeat, encerrarAntes, eventsOn, finalizeRepeat, fmtDate, MONTHS, nextOccurrence, occursOn, pad, pularDia, parseYmd, today, WEEKDAYS, ymd } from '../utils.js'
 import { Icon } from '../icons.jsx'
 import { toast } from '../toast.jsx'
@@ -7,7 +7,7 @@ import { chave, concluirEvento, feito, repete } from '../eventos.js'
 import { contexto, pegarRascunho } from '../contexto.js'
 import { LinhaDoDia, montarDia } from './Dia.jsx'
 import { useDieta } from './Dieta.jsx'
-import { TaskForm } from './Tasks.jsx'
+import { ApagarTarefa, TaskForm } from './Tasks.jsx'
 import RepeatField from './Repeat.jsx'
 import { Field, MemberPicker, Modal, PageHeader, PerguntaApagar, Segmented, useMembers, useNewIntent } from '../ui.jsx'
 
@@ -47,6 +47,7 @@ export default function Calendar() {
   const [editing, setEditing] = useState(null)
   const [diaAberto, setDiaAberto] = useState(null) // em qual dia da repetição o evento foi aberto
   const [tarefa, setTarefa] = useState(null) // tarefa aberta aqui mesmo na agenda
+  const [apagando, setApagando] = useState(null) // { e, dia, dias } ou { t }: perguntando o que apagar
   const [filter, setFilter] = useState([])
   const touch = useRef(null)
   useNewIntent(() => setEditing({ date: today(), ...pegarRascunho() }))
@@ -63,6 +64,33 @@ export default function Calendar() {
     if (l.item.birthday) return l.item.members?.[0] ? (location.hash = '#wishes/' + l.item.members[0]) : undefined
     setDiaAberto(dia || null)
     setEditing(l.item)
+  }
+
+  // Arrastar um evento ou uma tarefa para o lado: Editar e Apagar. `dias`: os dias que passaram sem marcar.
+  const apagarEvento = (e, dia, dias) => {
+    const salvo = st.items[e.id] || e
+    if (repete(salvo)) return setApagando({ e: salvo, dia, dias })
+    remove(salvo.id)
+    toast(`“${salvo.title}” apagado`, { label: 'Desfazer', run: () => save('event', { ...salvo, deleted: false }) })
+  }
+  const apagarTarefa = (t) => {
+    const salva = st.items[t.id] || t
+    if (!salva.done && salva.repeat && salva.repeat !== 'none') return setApagando({ t: salva })
+    remove(salva.id)
+    toast('Tarefa apagada', { label: 'Desfazer', run: () => save('task', { ...salva, deleted: false }) })
+  }
+  const acoesDe = (l, dia, dias) => {
+    if (l.tipo === 'evento' && !l.item.birthday)
+      return [
+        { rotulo: 'Editar', ic: 'editar', run: () => abrir(l, dia) },
+        { rotulo: 'Apagar', ic: 'trash', perigo: true, run: () => apagarEvento(l.item, dia, dias) },
+      ]
+    if (l.tipo === 'tarefa')
+      return [
+        { rotulo: 'Editar', ic: 'editar', run: () => setTarefa(l.item) },
+        { rotulo: 'Apagar', ic: 'trash', perigo: true, run: () => apagarTarefa(l.item) },
+      ]
+    return null
   }
 
   const people = [...list(st, 'member'), ...list(st, 'contact')]
@@ -174,17 +202,19 @@ export default function Calendar() {
       )}
 
       {view === 'proximos' ? (
-        <Proximos quem={filter} onAbrir={abrir} />
+        <Proximos quem={filter} onAbrir={abrir} acoesDe={acoesDe} />
       ) : (
         <>
           {sel !== hoje && <h2 className="section-title">{fmtDate(sel, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>}
-          <DiaCompleto {...montarDia(st, dieta, sel, filter)} onAbrir={(l) => abrir(l, sel)} />
-          {atrasos.length > 0 && <Atrasados atrasos={atrasos} onAbrir={abrir} />}
+          <DiaCompleto {...montarDia(st, dieta, sel, filter)} onAbrir={(l) => abrir(l, sel)} acoesDe={(l) => acoesDe(l, sel)} />
+          {atrasos.length > 0 && <Atrasados atrasos={atrasos} onAbrir={abrir} acoesDe={acoesDe} />}
         </>
       )}
 
       {editing && <EventForm initial={editing} dia={diaAberto} onClose={() => (setEditing(null), setDiaAberto(null))} />}
       {tarefa && <TaskForm initial={st.items[tarefa.id] || tarefa} onClose={() => setTarefa(null)} />}
+      {apagando?.e && <ApagarEvento e={apagando.e} dia={apagando.dia} dias={apagando.dias} onClose={() => setApagando(null)} />}
+      {apagando?.t && <ApagarTarefa task={apagando.t} onClose={() => setApagando(null)} />}
     </div>
   )
 }
@@ -194,23 +224,36 @@ function colorOf(st, e) {
   return byId(st, e.members?.[0])?.color || '#8b8d98'
 }
 
-function DiaCompleto({ linhas, proximo, onAbrir }) {
+function DiaCompleto({ linhas, proximo, onAbrir, acoesDe }) {
   if (!linhas.length) return <p className="card vazio">Dia livre. Toque no + para anotar.</p>
   return (
     <section className="card dia-lista">
       {linhas.map((l) => (
-        <LinhaDoDia key={l.id} l={l} proxima={l === proximo} onAbrir={onAbrir} />
+        <LinhaDoDia key={l.id} l={l} proxima={l === proximo} onAbrir={onAbrir} acoes={acoesDe?.(l)} />
       ))}
     </section>
   )
 }
 
 // Compromissos que passaram e ninguém marcou: recolhidos, para não encher o dia.
-function Atrasados({ atrasos, onAbrir }) {
+function Atrasados({ atrasos, onAbrir, acoesDe }) {
   const concluirTodos = () => {
     if (!confirm(`Concluir os ${atrasos.length} compromissos que passaram?`)) return
     atrasos.forEach((a) => update(a.e.id, { concluidos: [...new Set([...(a.e.concluidos || []), ...a.dias.map((d) => chave(a.e, d))])].sort() }))
     toast('Compromissos concluídos')
+  }
+  // Apagar todos: o que se repete perde só os dias que passaram sem marcar; o que não se repete sai da agenda.
+  const apagarTodos = () => {
+    const n = atrasos.length
+    const repetidos = atrasos.filter((a) => repete(a.e)).length
+    const aviso = repetidos ? `\n\nOs que se repetem perdem só os dias que passaram; os próximos dias continuam na agenda.` : ''
+    if (!confirm(`Apagar ${n === 1 ? 'o compromisso que passou' : `os ${n} compromissos que passaram`} sem marcar?${aviso}`)) return
+    const antes = atrasos.map((a) => getState().items[a.e.id]).filter(Boolean)
+    for (const { e, dias } of atrasos) {
+      if (repete(e)) update(e.id, { pulados: [...new Set([...(e.pulados || []), ...dias])].sort() })
+      else remove(e.id)
+    }
+    toast(n === 1 ? 'Compromisso apagado' : `${n} compromissos apagados`, { label: 'Desfazer', run: () => antes.forEach((x) => save('event', { ...x, deleted: false })) })
   }
   return (
     <details className="card dobra">
@@ -219,20 +262,25 @@ function Atrasados({ atrasos, onAbrir }) {
         {atrasos.map(({ e, dias }) => {
           const ultimo = dias[dias.length - 1]
           const l = { id: e.id, tipo: 'evento', item: e, ic: 'calendar', cor: 'agenda', titulo: `${e.title}, ${curta(ultimo)}`, hora: null, gente: e.members || [], ok: false, alternar: () => concluirEvento(e, dias) }
-          return <LinhaDoDia key={e.id} l={l} onAbrir={() => onAbrir(l, ultimo)} />
+          return <LinhaDoDia key={e.id} l={l} onAbrir={() => onAbrir(l, ultimo)} acoes={acoesDe?.(l, ultimo, dias)} />
         })}
       </div>
-      {atrasos.length > 1 && (
-        <button type="button" className="btn ghost" onClick={concluirTodos}>
-          Concluir todos
+      <div className="acoes-atrasados">
+        {atrasos.length > 1 && (
+          <button type="button" className="btn ghost" onClick={concluirTodos}>
+            Concluir todos
+          </button>
+        )}
+        <button type="button" className="btn ghost danger-texto" onClick={apagarTodos}>
+          {atrasos.length > 1 ? 'Apagar todos' : 'Apagar'}
         </button>
-      )}
+      </div>
     </details>
   )
 }
 
 // Os próximos 60 dias que têm algum compromisso ou tarefa (sem as refeições, que são todo dia).
-function Proximos({ quem, onAbrir }) {
+function Proximos({ quem, onAbrir, acoesDe }) {
   const st = useStore()
   const dieta = useDieta()
   const dias = Array.from({ length: 60 }, (_, i) => addDays(today(), i))
@@ -242,9 +290,61 @@ function Proximos({ quem, onAbrir }) {
   return dias.map((x) => (
     <section key={x.d} className="grupo">
       <h2 className="section-title">{x.d === today() ? 'Hoje' : fmtDate(x.d, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
-      <DiaCompleto linhas={x.linhas} onAbrir={(l) => onAbrir(l, x.d)} />
+      <DiaCompleto linhas={x.linhas} onAbrir={(l) => onAbrir(l, x.d)} acoesDe={(l) => acoesDe?.(l, x.d)} />
     </section>
   ))
+}
+
+// O que apagar de um evento que se repete. `oDia`: o dia aberto; `dias`: os dias que passaram sem marcar (vindo de Atrasados).
+function opcoesApagarEvento(salvo, oDia, dias = null) {
+  const antes = salvo
+  const desfazer = { label: 'Desfazer', run: () => save('event', { ...antes, deleted: false }) }
+  const opcoes = []
+  if (dias?.length > 1)
+    opcoes.push({
+      rotulo: `Só os ${dias.length} dias que passaram`,
+      detalhe: 'Apaga os dias que passaram sem marcar. Os próximos dias continuam na agenda.',
+      run: () => {
+        update(salvo.id, { pulados: [...new Set([...(salvo.pulados || []), ...dias])].sort() })
+        toast(`“${salvo.title}”: ${dias.length} dias apagados`, desfazer)
+      },
+    })
+  else
+    opcoes.push({
+      rotulo: 'Só este dia',
+      detalhe: `Apaga só ${diaPorExtenso(oDia)}. Os outros dias continuam.`,
+      run: () => {
+        update(salvo.id, pularDia(salvo, oDia))
+        toast(`“${salvo.title}” apagado só em ${curta(oDia)}`, desfazer)
+      },
+    })
+  const desde = dias?.length ? dias[0] : oDia
+  const fim = encerrarAntes(salvo, desde)
+  if (fim)
+    opcoes.push({
+      rotulo: 'Este e os próximos',
+      detalhe: `Apaga a partir de ${diaPorExtenso(desde)}. Os dias antes disso continuam na agenda.`,
+      run: () => {
+        update(salvo.id, fim)
+        toast(`“${salvo.title}” não se repete mais a partir de ${curta(desde)}`, desfazer)
+      },
+    })
+  opcoes.push({
+    rotulo: 'Todos os dias',
+    detalhe: 'Apaga o evento inteiro, inclusive os dias que já passaram.',
+    perigo: true,
+    run: () => {
+      remove(salvo.id)
+      toast(`“${salvo.title}” apagado`, desfazer)
+    },
+  })
+  return opcoes
+}
+
+/** Pergunta o que apagar de um evento que se repete (usado ao arrastar a linha). */
+function ApagarEvento({ e, dia, dias, onClose }) {
+  const oDia = dia && occursOn(e, dia) ? dia : nextOccurrence(e, today()) || e.date
+  return <PerguntaApagar titulo="Apagar evento que se repete" texto={`“${e.title}”, ${describeRepeat(e)}`} opcoes={opcoesApagarEvento(e, oDia, dias)} onClose={onClose} />
 }
 
 // Campos que o formulário muda: se nenhum mudou, salvar não precisa perguntar nada.
@@ -338,39 +438,7 @@ function EventForm({ initial, dia, onClose }) {
     }
   }
   // Evento que se repete: só o dia aberto, daqui para frente ou a série inteira.
-  const opcoesApagar = () => {
-    const antes = salvo
-    const fim = encerrarAntes(salvo, oDia)
-    const opcoes = [
-      {
-        rotulo: 'Só este dia',
-        detalhe: `Apaga só ${diaPorExtenso(oDia)}. Os outros dias continuam.`,
-        run: () => {
-          update(salvo.id, pularDia(salvo, oDia))
-          toast(`“${salvo.title}” apagado só em ${curta(oDia)}`, desfazer(antes))
-        },
-      },
-    ]
-    if (fim)
-      opcoes.push({
-        rotulo: 'Este e os próximos',
-        detalhe: `Apaga a partir de ${diaPorExtenso(oDia)}. Os dias que já passaram continuam na agenda.`,
-        run: () => {
-          update(salvo.id, fim)
-          toast(`“${salvo.title}” não se repete mais a partir de ${curta(oDia)}`, desfazer(antes))
-        },
-      })
-    opcoes.push({
-      rotulo: 'Todos os dias',
-      detalhe: 'Apaga o evento inteiro, inclusive os dias que já passaram.',
-      perigo: true,
-      run: () => {
-        remove(salvo.id)
-        toast(`“${salvo.title}” apagado`, desfazer(antes))
-      },
-    })
-    return opcoes
-  }
+  const opcoesApagar = () => opcoesApagarEvento(salvo, oDia)
   return (
     <>
       <Modal title={ev.id ? 'Editar evento' : 'Novo evento'} onClose={onClose}>
